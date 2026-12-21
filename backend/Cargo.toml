@@ -9,7 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 # Web framework
-axum = { version = "0.7", features = ["macros"] }
+axum = { version = "0.7", features = ["macros", "multipart"] }
 axum-extra = { version = "0.9", features = ["cookie", "typed-header"] }
 tokio = { version = "1", features = ["full"] }
 tower = { version = "0.4", features = ["util"] }
@@ -45,8 +45,14 @@ dotenvy = "0.15"
 thiserror = "1"
 anyhow = "1"
 
-# HTTP client (not needed currently — removing AI)
-# reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+# HTTP client (object storage)
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+# Photos
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+kamadak-exif = "0.6"
+rusty-s3 = "0.7"
+url = "2"
 
 # Rate limiting
 governor = { version = "0.6", features = ["std", "dashmap"] }
@@ -64,3 +70,6 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+
+[dev-dependencies]
+kamadak-exif = { version = "0.6" }

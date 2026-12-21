@@ -31,10 +31,10 @@ async function request<T>(
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
+    headers:
+      options.body instanceof FormData
+        ? { ...options.headers }
+        : { 'Content-Type': 'application/json', ...options.headers },
   })
 
   if (res.status === 401 && retry) {
@@ -122,8 +122,17 @@ export const preferencesApi = {
     request<import('@/types').User>('/api/preferences', { method: 'PUT', body: JSON.stringify(body) }),
 }
 
+export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+
 export const uploadsApi = {
   url: (id: string, size: 'full' | 'thumb' = 'full') => `${API_BASE}/api/uploads/${id}?size=${size}`,
+  upload: (file: File, kind: 'journal' | 'cover') => {
+    const form = new FormData()
+    form.append('kind', kind)
+    form.append('file', file)
+    return request<{ id: string; width: number; height: number }>('/api/uploads', { method: 'POST', body: form })
+  },
+  delete: (id: string) => request<void>(`/api/uploads/${id}`, { method: 'DELETE' }),
 }
 
 export const tasksApi = {

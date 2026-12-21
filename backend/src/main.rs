@@ -19,6 +19,7 @@ use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 pub struct AppState {
     pub pool: sqlx::PgPool,
     pub config: config::Config,
+    pub storage: services::storage::Storage,
 }
 
 #[tokio::main]
@@ -47,7 +48,9 @@ async fn main() -> anyhow::Result<()> {
     db::run_migrations(&pool).await?;
     tracing::info!("Database migrations complete");
 
-    let state = Arc::new(AppState { pool, config: config.clone() });
+    let storage = services::storage::Storage::from_env()?;
+    tracing::info!(remote = storage.is_remote(), "Photo storage ready");
+    let state = Arc::new(AppState { pool, config: config.clone(), storage });
 
     // CORS
     let cors = CorsLayer::new()

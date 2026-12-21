@@ -12,6 +12,7 @@ pub mod activity;
 pub mod search;
 pub mod preferences;
 pub mod days;
+pub mod uploads;
 
 use std::sync::Arc;
 use axum::Router;
@@ -33,4 +34,5 @@ pub fn router() -> Router<Arc<AppState>> {
         .nest("/api/search", search::router())
         .nest("/api/preferences", preferences::router())
         .nest("/api/days", days::router())
+        .nest("/api/uploads", uploads::router())
 }

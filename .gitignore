@@ -44,3 +44,6 @@ logs/
 
 # brainstorm mockups
 .superpowers/
+
+# local photo storage (dev)
+backend/uploads/
