@@ -10,7 +10,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   return (
-    <div className="flex h-screen overflow-hidden bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <div className="flex h-screen overflow-hidden bg-paper text-gray-900">
       <AppSidebar />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <Header />

@@ -52,8 +52,8 @@ function NoteTreeItem({
       className={clsx(
         'group flex items-center gap-1.5 pl-7 pr-2 py-1.5 rounded-md cursor-pointer transition-colors',
         selected
-          ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400'
-          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800',
+          ? 'bg-brand-50 text-brand-700'
+          : 'text-gray-600 hover:bg-gray-100',
       )}
       onClick={onSelect}
     >
@@ -126,17 +126,17 @@ function NotebookSection({
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
-            className="w-full px-2 py-1 text-xs rounded border border-brand-400 outline-none bg-white dark:bg-gray-800 dark:text-gray-100"
+            className="w-full px-2 py-1 text-xs rounded border border-brand-400 outline-none bg-paper"
           />
         </form>
       ) : (
-        <div className="group flex items-center gap-1 px-2 py-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 select-none">
+        <div className="group flex items-center gap-1 px-2 py-1.5 rounded-md hover:bg-gray-100 select-none">
           <button onClick={onToggle} className="flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer">
             {expanded
               ? <ChevronDown size={13} className="shrink-0 text-gray-400" />
               : <ChevronRight size={13} className="shrink-0 text-gray-400" />}
-            <BookOpen size={13} className="shrink-0 text-gray-500 dark:text-gray-400" />
-            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 truncate">{notebook.name}</span>
+            <BookOpen size={13} className="shrink-0 text-gray-500" />
+            <span className="text-sm font-semibold text-gray-800 truncate">{notebook.name}</span>
             {notebook.is_inbox && (
               <span className="text-[10px] uppercase tracking-wide text-gray-400 ml-1">inbox</span>
             )}
@@ -144,7 +144,7 @@ function NotebookSection({
           <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
             <button
               onClick={(e) => { e.stopPropagation(); onAddNote(notebook.id) }}
-              className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500"
+              className="p-1 rounded hover:bg-gray-200 text-gray-500"
               title="New note"
             >
               <Plus size={12} />
@@ -153,21 +153,21 @@ function NotebookSection({
               <div ref={menuRef} className="relative">
                 <button
                   onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v) }}
-                  className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500"
+                  className="p-1 rounded hover:bg-gray-200 text-gray-500"
                 >
                   <MoreHorizontal size={12} />
                 </button>
                 {menuOpen && (
-                  <div className="absolute left-0 top-full mt-1 w-36 bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50">
+                  <div className="absolute left-0 top-full mt-1 w-36 bg-paper rounded-lg shadow-lg border border-gray-200 py-1 z-50">
                     <button
                       onClick={(e) => { e.stopPropagation(); setRenaming(true); setMenuOpen(false) }}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
                     >
                       <Edit3 size={12} /> Rename
                     </button>
                     <button
                       onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onDelete() }}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50"
                     >
                       <Trash2 size={12} /> Delete
                     </button>
@@ -208,11 +208,11 @@ function EditorToolbar({ editor }: { editor: ReturnType<typeof useEditor> }) {
     clsx(
       'px-2 py-1 rounded text-xs font-medium transition-colors',
       active
-        ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100'
-        : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800',
+        ? 'bg-gray-200 text-gray-900'
+        : 'text-gray-500 hover:bg-gray-100',
     )
   return (
-    <div className="flex items-center gap-0.5 px-4 py-2 border-b border-gray-200 dark:border-gray-800 flex-wrap">
+    <div className="flex items-center gap-0.5 px-4 py-2 border-b border-gray-200 flex-wrap">
       {[
         { label: 'B', action: () => editor.chain().focus().toggleBold().run(), active: editor.isActive('bold') },
         { label: 'I', action: () => editor.chain().focus().toggleItalic().run(), active: editor.isActive('italic') },
@@ -288,7 +288,7 @@ export default function Notes() {
     ],
     content: toEditorContent(selectedNote?.content),
     editorProps: {
-      attributes: { class: 'prose dark:prose-invert max-w-none focus:outline-none p-6' },
+      attributes: { class: 'prose max-w-none focus:outline-none p-6' },
     },
     onUpdate: ({ editor }) => {
       if (!selectedNoteId) return
@@ -397,12 +397,12 @@ export default function Notes() {
   return (
     <div className="flex h-full">
       {/* Tree sidebar */}
-      <aside className="w-56 shrink-0 flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <div className="flex items-center justify-between px-3 py-3 border-b border-gray-200 dark:border-gray-800">
+      <aside className="w-56 shrink-0 flex flex-col border-r border-gray-200 bg-paper">
+        <div className="flex items-center justify-between px-3 py-3 border-b border-gray-200">
           <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">Notes</span>
           <button
             onClick={() => setNewNotebookOpen(true)}
-            className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+            className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700"
             title="New notebook"
           >
             <Plus size={14} />
@@ -429,15 +429,15 @@ export default function Notes() {
       </aside>
 
       {/* Editor */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white dark:bg-gray-950">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-paper">
         {selectedNote ? (
           <>
-            <div className="px-6 pt-6 pb-2 border-b border-gray-100 dark:border-gray-800">
+            <div className="px-6 pt-6 pb-2 border-b border-gray-100">
               <input
                 value={noteTitleEdit}
                 onChange={(e) => setNoteTitleEdit(e.target.value)}
                 onBlur={handleTitleBlur}
-                className="w-full text-2xl font-bold text-gray-900 dark:text-white bg-transparent outline-none placeholder:text-gray-300"
+                className="w-full text-2xl font-bold text-gray-900 bg-transparent outline-none placeholder:text-gray-300"
                 placeholder="Note title"
               />
               <p className="text-xs text-gray-400 mt-1">
@@ -483,7 +483,7 @@ export default function Notes() {
       </Modal>
 
       <Modal open={!!deleteNotebookId} onClose={() => setDeleteNotebookId(null)} title="Delete Notebook" size="sm">
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+        <p className="text-sm text-gray-600 mb-4">
           This will permanently delete the notebook and all its notes.
         </p>
         <div className="flex justify-end gap-2">
@@ -500,7 +500,7 @@ export default function Notes() {
       </Modal>
 
       <Modal open={!!deleteNoteId} onClose={() => setDeleteNoteId(null)} title="Delete Note" size="sm">
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+        <p className="text-sm text-gray-600 mb-4">
           This note will be permanently deleted.
         </p>
         <div className="flex justify-end gap-2">

@@ -33,8 +33,8 @@ function ThreadItem() {
       className={clsx(
         'group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm transition-colors w-full',
         state.isMain
-          ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400'
-          : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800',
+          ? 'bg-brand-50 text-brand-700'
+          : 'text-gray-600 hover:bg-gray-100',
       )}
     >
       <ThreadListItemPrimitive.Trigger className="flex items-center gap-2 min-w-0 flex-1 text-left">
@@ -43,7 +43,7 @@ function ThreadItem() {
           <ThreadListItemPrimitive.Title fallback="New conversation" />
         </span>
       </ThreadListItemPrimitive.Trigger>
-      <ThreadListItemPrimitive.Delete className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-gray-400 hover:text-red-500 dark:hover:text-red-400 p-0.5">
+      <ThreadListItemPrimitive.Delete className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-gray-400 hover:text-red-500 p-0.5">
         <Trash2 size={12} />
       </ThreadListItemPrimitive.Delete>
     </ThreadListItemPrimitive.Root>
@@ -64,10 +64,10 @@ function ThreadListSidebar({
   onWebSearchChange: (v: boolean) => void
 }) {
   return (
-    <div className="flex flex-col h-full w-64 shrink-0 border-r border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900">
+    <div className="flex flex-col h-full w-64 shrink-0 border-r border-gray-200 bg-gray-50">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 h-14 border-b border-gray-200 dark:border-gray-800">
-        <span className="text-sm font-semibold text-gray-900 dark:text-white">AI Chat</span>
+      <div className="flex items-center justify-between px-4 h-14 border-b border-gray-200">
+        <span className="text-sm font-semibold text-gray-900">AI Chat</span>
         <ThreadListPrimitive.New asChild>
           <button className="flex items-center gap-1.5 text-xs bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-1.5 rounded-lg transition-colors">
             <Plus size={13} />
@@ -77,12 +77,12 @@ function ThreadListSidebar({
       </div>
 
       {/* Model selector */}
-      <div className="px-3 py-3 border-b border-gray-200 dark:border-gray-800">
-        <label className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-1.5 block">Model</label>
+      <div className="px-3 py-3 border-b border-gray-200">
+        <label className="text-xs text-gray-500 font-medium mb-1.5 block">Model</label>
         <select
           value={selectedModel}
           onChange={e => onModelChange(e.target.value)}
-          className="w-full text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2.5 py-1.5 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="w-full text-sm bg-paper border border-gray-200 rounded-lg px-2.5 py-1.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
         >
           {MODELS.map(m => (
             <option key={m.id} value={m.id}>{m.label}</option>
@@ -91,14 +91,14 @@ function ThreadListSidebar({
       </div>
 
       {/* Web search toggle */}
-      <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-800">
+      <div className="px-3 py-2.5 border-b border-gray-200">
         <button
           onClick={() => onWebSearchChange(!webSearch)}
           className={clsx(
             'flex items-center gap-2 text-sm w-full px-2.5 py-1.5 rounded-lg transition-colors font-medium',
             webSearch
-              ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400'
-              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800',
+              ? 'bg-brand-50 text-brand-700'
+              : 'text-gray-600 hover:bg-gray-100',
           )}
         >
           <Globe size={14} />
@@ -122,12 +122,12 @@ function UserMessage() {
   return (
     <MessagePrimitive.Root className="flex justify-end gap-3 px-4 py-2">
       <div className="flex flex-col items-end gap-1 max-w-[75%]">
-        <div className="bg-brand-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed">
+        <div className="bg-brand-600 text-accent-ink rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed">
           <MessagePrimitive.Content />
         </div>
       </div>
-      <div className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center shrink-0 mt-0.5">
-        <User size={13} className="text-brand-600 dark:text-brand-400" />
+      <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center shrink-0 mt-0.5">
+        <User size={13} className="text-brand-600" />
       </div>
     </MessagePrimitive.Root>
   )
@@ -136,11 +136,11 @@ function UserMessage() {
 function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="flex gap-3 px-4 py-2">
-      <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0 mt-0.5">
-        <Bot size={13} className="text-gray-600 dark:text-gray-400" />
+      <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center shrink-0 mt-0.5">
+        <Bot size={13} className="text-gray-600" />
       </div>
       <div className="flex flex-col gap-1 max-w-[75%]">
-        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed text-gray-900 dark:text-gray-100">
+        <div className="bg-paper border border-gray-200 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed text-gray-900">
           <MessagePrimitive.Content />
         </div>
       </div>
@@ -152,10 +152,10 @@ function AssistantMessage() {
 
 function Composer() {
   return (
-    <div className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3">
-      <ComposerPrimitive.Root className="flex flex-col gap-2 bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500 transition-shadow">
+    <div className="border-t border-gray-200 bg-paper px-4 py-3">
+      <ComposerPrimitive.Root className="flex flex-col gap-2 bg-gray-50 rounded-2xl border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500 transition-shadow">
         <ComposerPrimitive.Input
-          className="w-full bg-transparent px-4 pt-3 pb-2 text-sm text-gray-900 dark:text-white resize-none outline-none placeholder:text-gray-400 dark:placeholder:text-gray-500 min-h-[44px] max-h-[200px]"
+          className="w-full bg-transparent px-4 pt-3 pb-2 text-sm text-gray-900 resize-none outline-none placeholder:text-gray-400 min-h-[44px] max-h-[200px]"
           placeholder="Send a message…"
           rows={1}
         />
@@ -168,7 +168,7 @@ function Composer() {
           </ComposerPrimitive.Send>
         </div>
       </ComposerPrimitive.Root>
-      <p className="text-xs text-gray-400 dark:text-gray-600 text-center mt-2">
+      <p className="text-xs text-gray-400 text-center mt-2">
         AI can make mistakes. Check important info.
       </p>
     </div>
@@ -183,12 +183,12 @@ function ChatErrorBanner({
   onDismiss: () => void
 }) {
   return (
-    <div className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+    <div className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
       <div className="flex items-start justify-between gap-3">
         <span className="leading-relaxed">{message}</span>
         <button
           onClick={onDismiss}
-          className="text-xs font-medium text-red-700 hover:text-red-900 dark:text-red-300 dark:hover:text-red-100"
+          className="text-xs font-medium text-red-700 hover:text-red-900"
         >
           Dismiss
         </button>
@@ -211,12 +211,12 @@ function ChatThread({
       {/* Empty state */}
       <ThreadPrimitive.Empty>
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-6 py-16">
-          <div className="w-12 h-12 rounded-2xl bg-brand-100 dark:bg-brand-900/40 flex items-center justify-center">
-            <MessageSquare size={22} className="text-brand-600 dark:text-brand-400" />
+          <div className="w-12 h-12 rounded-2xl bg-brand-100 flex items-center justify-center">
+            <MessageSquare size={22} className="text-brand-600" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Start a conversation</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Ask anything — your messages are streamed in real time.</p>
+            <h2 className="text-base font-semibold text-gray-900 mb-1">Start a conversation</h2>
+            <p className="text-sm text-gray-500">Ask anything — your messages are streamed in real time.</p>
           </div>
         </div>
       </ThreadPrimitive.Empty>
@@ -233,10 +233,10 @@ function ChatThread({
         />
         <ThreadPrimitive.If running>
           <div className="flex gap-3 px-4 py-2">
-            <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
-              <Bot size={13} className="text-gray-600 dark:text-gray-400" />
+            <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
+              <Bot size={13} className="text-gray-600" />
             </div>
-            <div className="flex items-center gap-1 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl rounded-tl-sm">
+            <div className="flex items-center gap-1 px-4 py-2.5 bg-paper border border-gray-200 rounded-2xl rounded-tl-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:-0.3s]" />
               <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:-0.15s]" />
               <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" />
@@ -282,7 +282,7 @@ export default function Chat() {
           webSearch={webSearch}
           onWebSearchChange={setWebSearch}
         />
-        <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-gray-950">
+        <div className="flex-1 flex flex-col min-w-0 bg-paper">
           <ChatThread errorMessage={chatError} onDismissError={() => setChatError(null)} />
         </div>
       </div>

@@ -52,14 +52,14 @@ export default function Settings() {
   return (
     <div className="h-full overflow-auto">
     <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col gap-8">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
+      <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
 
       {/* Profile */}
-      <section className="p-6 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col gap-4">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Profile</h2>
+      <section className="p-6 rounded-xl border border-gray-200 bg-paper flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-gray-900">Profile</h2>
         <div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Email</p>
-          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{user?.email}</p>
+          <p className="text-sm text-gray-500 mb-1">Email</p>
+          <p className="text-sm font-medium text-gray-900">{user?.email}</p>
         </div>
         <Input
           label="Display name"
@@ -80,8 +80,8 @@ export default function Settings() {
       </section>
 
       {/* Change password */}
-      <section className="p-6 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col gap-4">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">Change Password</h2>
+      <section className="p-6 rounded-xl border border-gray-200 bg-paper flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-gray-900">Change Password</h2>
         <Input
           label="Current password"
           type="password"
@@ -112,9 +112,9 @@ export default function Settings() {
       </section>
 
       {/* Danger zone */}
-      <section className="p-6 rounded-xl border border-red-200 dark:border-red-900 bg-white dark:bg-gray-900 flex flex-col gap-4">
-        <h2 className="text-base font-semibold text-red-600 dark:text-red-400">Danger Zone</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
+      <section className="p-6 rounded-xl border border-red-200 bg-paper flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-red-600">Danger Zone</h2>
+        <p className="text-sm text-gray-600">
           Permanently delete your account and all associated data. This action cannot be undone.
         </p>
         {!deleteModalOpen ? (

@@ -60,23 +60,23 @@ export function SearchModal() {
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={() => setSearchOpen(false)}
       />
-      <div className="relative z-10 w-full max-w-xl bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+      <div className="relative z-10 w-full max-w-xl bg-paper rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200">
           <Search size={16} className="text-gray-400 shrink-0" />
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search tasks, notes, logs…"
-            className="flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 outline-none placeholder:text-gray-400"
+            className="flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
           />
-          <kbd className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+          <kbd className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
             Esc
           </kbd>
         </div>
 
         {debouncedQuery.length >= 2 && (
-          <div className="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="max-h-80 overflow-y-auto divide-y divide-gray-100">
             {!hasResults && (
               <p className="text-sm text-gray-500 text-center py-8">No results found</p>
             )}
@@ -92,9 +92,9 @@ export function SearchModal() {
                       navigate('/tasks')
                       setSearchOpen(false)
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 text-left"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 text-left"
                   >
-                    <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
+                    <span className="flex-1 truncate text-gray-900">
                       {task.title}
                     </span>
                     <ArrowRight size={14} className="text-gray-400 shrink-0" />
@@ -115,9 +115,9 @@ export function SearchModal() {
                       navigate('/notes')
                       setSearchOpen(false)
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 text-left"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 text-left"
                   >
-                    <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
+                    <span className="flex-1 truncate text-gray-900">
                       {note.title}
                     </span>
                     <ArrowRight size={14} className="text-gray-400 shrink-0" />
@@ -137,9 +137,9 @@ export function SearchModal() {
                       navigate('/logs')
                       setSearchOpen(false)
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 text-left"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 text-left"
                   >
-                    <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
+                    <span className="flex-1 truncate text-gray-900">
                       {log.log_date}
                     </span>
                     <ArrowRight size={14} className="text-gray-400 shrink-0" />

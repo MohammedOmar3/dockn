@@ -48,17 +48,17 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-sm">
         <div className="flex justify-center mb-8">
           <div className="h-10 w-10 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-lg">
             D
           </div>
         </div>
-        <h1 className="text-2xl font-bold text-center text-gray-900 dark:text-white mb-2">
+        <h1 className="text-2xl font-bold text-center text-gray-900 mb-2">
           Create account
         </h1>
-        <p className="text-sm text-center text-gray-500 dark:text-gray-400 mb-8">
+        <p className="text-sm text-center text-gray-500 mb-8">
           Get started with dockn
         </p>
 
@@ -96,7 +96,7 @@ export default function Register() {
           </Button>
         </form>
 
-        <p className="text-sm text-center text-gray-500 dark:text-gray-400 mt-6">
+        <p className="text-sm text-center text-gray-500 mt-6">
           Already have an account?{' '}
           <Link to="/login" className="text-brand-600 hover:underline font-medium">
             Sign in

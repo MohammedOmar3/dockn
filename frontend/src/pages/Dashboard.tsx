@@ -32,15 +32,15 @@ function StatCard({
   return (
     <Link
       to={to}
-      className="flex flex-col gap-2 p-5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-brand-300 dark:hover:border-brand-700 transition-colors"
+      className="flex flex-col gap-2 p-5 rounded-xl border border-gray-200 bg-paper hover:border-brand-300 transition-colors"
     >
       <div className="flex items-center justify-between">
         <Icon size={20} className={alert ? 'text-red-500' : 'text-brand-500'} />
         {alert && <AlertCircle size={14} className="text-red-500" />}
       </div>
       <div>
-        <p className="text-2xl font-bold text-gray-900 dark:text-white">{value}</p>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
+        <p className="text-2xl font-bold text-gray-900">{value}</p>
+        <p className="text-sm text-gray-500">{label}</p>
         {sub && <p className="text-xs text-red-500 mt-0.5">{sub}</p>}
       </div>
     </Link>
@@ -57,7 +57,7 @@ function ActivityFeed({ activities }: { activities: Activity[] }) {
         <li key={a.id} className="flex items-start gap-3">
           <div className="h-2 w-2 rounded-full bg-brand-400 mt-1.5 shrink-0" />
           <div>
-            <p className="text-sm text-gray-800 dark:text-gray-200">{a.description}</p>
+            <p className="text-sm text-gray-800">{a.description}</p>
             <p className="text-xs text-gray-400">
               {new Date(a.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </p>
@@ -92,10 +92,10 @@ export default function Dashboard() {
     <div className="max-w-4xl mx-auto px-6 py-8 flex flex-col gap-8">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+        <h1 className="text-2xl font-bold text-gray-900">
           {greeting}, {user?.first_name ?? 'there'} 👋
         </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p className="text-sm text-gray-500 mt-1">
           {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
         </p>
       </div>
@@ -123,17 +123,17 @@ export default function Dashboard() {
       {/* Overdue tasks */}
       {overdueTasks.length > 0 && (
         <section>
-          <h2 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-3 flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-red-600 mb-3 flex items-center gap-2">
             <AlertCircle size={14} /> Overdue Tasks
           </h2>
           <ul className="flex flex-col gap-2">
             {overdueTasks.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center gap-3 px-4 py-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/10"
+                className="flex items-center gap-3 px-4 py-3 rounded-lg border border-red-200 bg-red-50"
               >
                 <AlertCircle size={14} className="text-red-500 shrink-0" />
-                <span className="text-sm text-gray-900 dark:text-gray-100 flex-1 truncate">{t.title}</span>
+                <span className="text-sm text-gray-900 flex-1 truncate">{t.title}</span>
                 <span className="text-xs text-red-500">
                   {t.due_date && new Date(t.due_date).toLocaleDateString()}
                 </span>
@@ -145,7 +145,7 @@ export default function Dashboard() {
 
       {/* Today's activity */}
       <section>
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+        <h2 className="text-sm font-semibold text-gray-700 mb-3">
           Today's Activity
         </h2>
         <ActivityFeed activities={activities} />

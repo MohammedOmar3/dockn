@@ -31,13 +31,13 @@ const ToastContext = createContext<ToastContextValue | null>(null)
 
 const COLORS: Record<ToastType, string> = {
   success:
-    'bg-green-50 border-green-300 text-green-800 dark:bg-green-900/30 dark:border-green-700 dark:text-green-300',
+    'bg-green-50 border-green-300 text-green-800',
   error:
-    'bg-red-50 border-red-300 text-red-800 dark:bg-red-900/30 dark:border-red-700 dark:text-red-300',
+    'bg-red-50 border-red-300 text-red-800',
   info:
-    'bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-900/30 dark:border-blue-700 dark:text-blue-300',
+    'bg-blue-50 border-blue-300 text-blue-800',
   warning:
-    'bg-yellow-50 border-yellow-300 text-yellow-800 dark:bg-yellow-900/30 dark:border-yellow-700 dark:text-yellow-300',
+    'bg-yellow-50 border-yellow-300 text-yellow-800',
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {

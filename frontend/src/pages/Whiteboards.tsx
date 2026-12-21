@@ -137,8 +137,8 @@ export default function Whiteboards() {
       className={clsx(
         'group flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer text-sm transition-colors',
         selectedId === board.id
-          ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400'
-          : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800',
+          ? 'bg-brand-50 text-brand-700'
+          : 'text-gray-700 hover:bg-gray-100',
       )}
       onClick={() => { flushSave(); setSelectedId(board.id) }}
     >
@@ -159,22 +159,22 @@ export default function Whiteboards() {
   return (
     <div className="flex h-full">
       {/* Sidebar */}
-      <aside className="w-56 shrink-0 flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden">
-        <div className="flex items-center justify-between px-3 py-3 border-b border-gray-200 dark:border-gray-800">
+      <aside className="w-56 shrink-0 flex flex-col border-r border-gray-200 bg-paper overflow-hidden">
+        <div className="flex items-center justify-between px-3 py-3 border-b border-gray-200">
           <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
             Whiteboards
           </span>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setNewFolderOpen(true)}
-              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+              className="p-1 rounded hover:bg-gray-100 text-gray-500"
               title="New folder"
             >
               <Folder size={13} />
             </button>
             <button
               onClick={() => setNewBoardOpen(true)}
-              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+              className="p-1 rounded hover:bg-gray-100 text-gray-500"
               title="New whiteboard"
             >
               <Plus size={14} />
@@ -190,7 +190,7 @@ export default function Whiteboards() {
             return (
               <div key={folder.id}>
                 <div
-                  className="group flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="group flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors"
                   onClick={() => toggleFolder(folder.id)}
                 >
                   {expanded ? (
@@ -199,7 +199,7 @@ export default function Whiteboards() {
                     <ChevronRight size={12} className="text-gray-400 shrink-0" />
                   )}
                   <Folder size={13} className="text-gray-500 shrink-0" />
-                  <span className="flex-1 text-sm text-gray-700 dark:text-gray-300 truncate">
+                  <span className="flex-1 text-sm text-gray-700 truncate">
                     {folder.name}
                   </span>
                   <span className="text-[10px] text-gray-400">{folderBoards.length}</span>
@@ -223,7 +223,7 @@ export default function Whiteboards() {
                         setNewBoardFolderId(folder.id)
                         setNewBoardOpen(true)
                       }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 hover:text-gray-600"
                     >
                       <Plus size={11} /> Add board
                     </button>
@@ -256,7 +256,7 @@ export default function Whiteboards() {
       </aside>
 
       {/* Canvas */}
-      <div className="flex-1 min-w-0 h-full bg-gray-50 dark:bg-gray-950">
+      <div className="flex-1 min-w-0 h-full bg-gray-50">
         {selectedBoard ? (
           <div className="w-full h-full">
             <Excalidraw
@@ -273,7 +273,7 @@ export default function Whiteboards() {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center h-full gap-3 text-center">
-            <Layout size={48} className="text-gray-300 dark:text-gray-700" />
+            <Layout size={48} className="text-gray-300" />
             <p className="text-sm text-gray-400">Select or create a whiteboard</p>
             <Button size="sm" variant="secondary" onClick={() => setNewBoardOpen(true)}>
               <Plus size={14} /> New whiteboard
@@ -322,11 +322,11 @@ export default function Whiteboards() {
           />
           {folders.length > 0 && (
             <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Folder (optional)</label>
+              <label className="text-sm font-medium text-gray-700">Folder (optional)</label>
               <select
                 value={newBoardFolderId ?? ''}
                 onChange={(e) => setNewBoardFolderId(e.target.value || undefined)}
-                className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm px-3 py-2 text-gray-900 dark:text-gray-100 outline-none"
+                className="rounded-lg border border-gray-300 bg-paper text-sm px-3 py-2 text-gray-900 outline-none"
               >
                 <option value="">Unfiled</option>
                 {folders.map((f) => (
@@ -343,7 +343,7 @@ export default function Whiteboards() {
       </Modal>
 
       <Modal open={!!deleteWbId} onClose={() => setDeleteWbId(null)} title="Delete Whiteboard" size="sm">
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">This whiteboard will be permanently deleted.</p>
+        <p className="text-sm text-gray-600 mb-4">This whiteboard will be permanently deleted.</p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={() => setDeleteWbId(null)}>Cancel</Button>
           <Button variant="danger" size="sm" loading={deleteBoard.isPending} onClick={() => deleteWbId && deleteBoard.mutate(deleteWbId)}>Delete</Button>
@@ -351,7 +351,7 @@ export default function Whiteboards() {
       </Modal>
 
       <Modal open={!!deleteFolderId} onClose={() => setDeleteFolderId(null)} title="Delete Folder" size="sm">
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+        <p className="text-sm text-gray-600 mb-4">
           Boards in this folder will be moved to <strong>Unfiled</strong>.
         </p>
         <div className="flex justify-end gap-2">

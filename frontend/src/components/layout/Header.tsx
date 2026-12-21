@@ -27,11 +27,11 @@ export function Header() {
   }
 
   return (
-    <header className="h-14 flex items-center justify-end gap-2 px-4 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
+    <header className="h-14 flex items-center justify-end gap-2 px-4 border-b border-gray-200 bg-paper shrink-0">
       {/* Search */}
       <button
         onClick={() => setSearchOpen(true)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
         aria-label="Search (Ctrl+K)"
       >
         <Search size={14} />
@@ -42,7 +42,7 @@ export function Header() {
       {/* Capture */}
       <button
         onClick={() => setCaptureOpen(true)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-brand-600 bg-brand-50 dark:bg-brand-900/30 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-900/50 transition-colors"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-brand-600 bg-brand-50 hover:bg-brand-100 transition-colors"
         aria-label="Quick capture"
       >
         <Zap size={14} />
@@ -52,7 +52,7 @@ export function Header() {
       {/* Theme toggle */}
       <button
         onClick={toggleTheme}
-        className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
         aria-label="Toggle theme"
       >
         {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -62,7 +62,7 @@ export function Header() {
       <div ref={menuRef} className="relative">
         <button
           onClick={() => setUserMenuOpen((v) => !v)}
-          className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
           aria-label="User menu"
           aria-expanded={userMenuOpen}
         >
@@ -72,9 +72,9 @@ export function Header() {
         </button>
 
         {userMenuOpen && (
-          <div className="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-30">
-            <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-800">
-              <p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">
+          <div className="absolute right-0 top-full mt-1 w-48 bg-paper rounded-lg shadow-lg border border-gray-200 py-1 z-30">
+            <div className="px-3 py-2 border-b border-gray-100">
+              <p className="text-xs font-medium text-gray-900 truncate">
                 {user ? `${user.first_name} ${user.last_name}`.trim() : 'User'}
               </p>
               <p className="text-xs text-gray-500 truncate">{user?.email}</p>
@@ -84,14 +84,14 @@ export function Header() {
                 navigate('/settings')
                 setUserMenuOpen(false)
               }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
             >
               <User size={14} />
               Settings
             </button>
             <button
               onClick={handleLogout}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
             >
               <LogOut size={14} />
               Sign out

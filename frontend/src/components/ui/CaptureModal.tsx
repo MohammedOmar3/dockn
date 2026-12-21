@@ -54,12 +54,12 @@ export function CaptureModal() {
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={() => setCaptureOpen(false)}
       />
-      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div className="relative z-10 w-full max-w-lg bg-paper rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
         <div className="flex items-center gap-2 px-4 pt-4 pb-2">
           <Zap size={16} className="text-brand-500 shrink-0" />
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Quick Capture</p>
+          <p className="text-sm font-medium text-gray-700">Quick Capture</p>
           <span className="ml-auto text-xs text-gray-400">
-            Start with <code className="bg-gray-100 dark:bg-gray-800 px-1 rounded">@task</code> for
+            Start with <code className="bg-gray-100 px-1 rounded">@task</code> for
             a task
           </span>
         </div>
@@ -70,10 +70,10 @@ export function CaptureModal() {
             onChange={(e) => setText(e.target.value)}
             placeholder="What's on your mind? Use @task to capture a task…"
             rows={4}
-            className="w-full bg-transparent text-sm text-gray-900 dark:text-gray-100 outline-none resize-none placeholder:text-gray-400"
+            className="w-full bg-transparent text-sm text-gray-900 outline-none resize-none placeholder:text-gray-400"
           />
         </div>
-        <div className="flex justify-end gap-2 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+        <div className="flex justify-end gap-2 px-4 py-3 border-t border-gray-200">
           <Button variant="ghost" size="sm" onClick={() => setCaptureOpen(false)}>
             Cancel
           </Button>

@@ -12,11 +12,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-brand-600 text-white hover:bg-brand-700 focus-visible:ring-brand-500 disabled:bg-brand-300',
+    'bg-brand-600 text-accent-ink hover:bg-brand-700 focus-visible:ring-brand-500 disabled:bg-brand-300',
   secondary:
-    'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus-visible:ring-brand-500 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-700',
+    'bg-paper text-gray-700 border border-gray-300 hover:bg-gray-50 focus-visible:ring-brand-500',
   ghost:
-    'text-gray-600 hover:bg-gray-100 focus-visible:ring-brand-500 dark:text-gray-400 dark:hover:bg-gray-800',
+    'text-gray-600 hover:bg-gray-100 focus-visible:ring-brand-500',
   danger:
     'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500 disabled:bg-red-300',
 }

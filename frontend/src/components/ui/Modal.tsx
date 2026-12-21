@@ -44,18 +44,18 @@ export function Modal({ open, onClose, title, children, size = 'md', className }
       {/* Panel */}
       <div
         className={clsx(
-          'relative z-10 w-full rounded-xl bg-white dark:bg-gray-900 shadow-2xl',
-          'border border-gray-200 dark:border-gray-700',
+          'relative z-10 w-full rounded-xl bg-paper shadow-2xl',
+          'border border-gray-200',
           SIZES[size],
           className,
         )}
       >
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
+          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+            <h2 className="text-base font-semibold text-gray-900">{title}</h2>
             <button
               onClick={onClose}
-              className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
               aria-label="Close"
             >
               <X size={16} />

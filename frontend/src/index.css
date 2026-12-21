@@ -1,20 +1,23 @@
+@import '@fontsource/funnel-display/500.css';
+@import '@fontsource/funnel-display/600.css';
+@import '@fontsource-variable/onest';
+@import '@fontsource/jetbrains-mono/400.css';
+@import './styles/themes.css';
+@import './styles/tokens.css';
+@import './styles/base.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html {
-    font-family: 'Inter', system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-
   /* Scrollbar */
   * {
     scrollbar-width: thin;
-    scrollbar-color: theme('colors.gray.300') transparent;
+    scrollbar-color: var(--color-rule) transparent;
   }
   .dark * {
-    scrollbar-color: theme('colors.gray.700') transparent;
+    scrollbar-color: var(--color-rule) transparent;
   }
   *::-webkit-scrollbar {
     width: 6px;
@@ -24,11 +27,11 @@
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background-color: theme('colors.gray.300');
+    background-color: var(--color-rule);
     border-radius: 3px;
   }
   .dark *::-webkit-scrollbar-thumb {
-    background-color: theme('colors.gray.700');
+    background-color: var(--color-rule);
   }
 }
 
@@ -58,7 +61,7 @@
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: theme('colors.gray.400');
+  color: var(--color-muted);
   pointer-events: none;
   height: 0;
 }

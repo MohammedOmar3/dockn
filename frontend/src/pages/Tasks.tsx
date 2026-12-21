@@ -10,10 +10,10 @@ import { Modal } from '@/components/ui/Modal'
 import type { Task, TaskPriority, TaskStatus } from '@/types'
 
 const PRIORITY_COLORS: Record<TaskPriority, string> = {
-  urgent: 'text-red-600 bg-red-50 dark:bg-red-900/20',
-  high: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20',
-  medium: 'text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20',
-  low: 'text-gray-500 bg-gray-50 dark:bg-gray-800',
+  urgent: 'text-red-600 bg-red-50',
+  high: 'text-orange-600 bg-orange-50',
+  medium: 'text-yellow-600 bg-yellow-50',
+  low: 'text-gray-500 bg-gray-50',
 }
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
@@ -43,10 +43,10 @@ function TaskCard({
   return (
     <div
       className={clsx(
-        'group flex items-start gap-3 p-4 rounded-xl border transition-colors bg-white dark:bg-gray-900',
+        'group flex items-start gap-3 p-4 rounded-xl border transition-colors bg-paper',
         overdue
-          ? 'border-red-300 dark:border-red-700 ring-1 ring-red-300 dark:ring-red-700'
-          : 'border-gray-200 dark:border-gray-800',
+          ? 'border-red-300 ring-1 ring-red-300'
+          : 'border-gray-200',
         done && 'opacity-60',
       )}
     >
@@ -58,7 +58,7 @@ function TaskCard({
       </button>
 
       <div className="flex-1 min-w-0">
-        <p className={clsx('text-sm font-medium text-gray-900 dark:text-gray-100', done && 'line-through')}>
+        <p className={clsx('text-sm font-medium text-gray-900', done && 'line-through')}>
           {task.title}
         </p>
         {task.description && (
@@ -68,7 +68,7 @@ function TaskCard({
           <span className={clsx('text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full', PRIORITY_COLORS[task.priority])}>
             {task.priority}
           </span>
-          <span className="text-[10px] text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">
+          <span className="text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
             {STATUS_LABELS[task.status]}
           </span>
           {task.due_date && (
@@ -79,7 +79,7 @@ function TaskCard({
             </span>
           )}
           {task.tags?.map((tag) => (
-            <span key={tag.id} className="text-[10px] px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-400">
+            <span key={tag.id} className="text-[10px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">
               #{tag.name}
             </span>
           ))}
@@ -179,9 +179,9 @@ export default function Tasks() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900 dark:text-white">Tasks</h1>
+          <h1 className="text-lg font-semibold text-gray-900">Tasks</h1>
           {overdueCnt > 0 && (
             <p className="text-xs text-red-500 mt-0.5">
               {overdueCnt} overdue task{overdueCnt > 1 ? 's' : ''}
@@ -194,7 +194,7 @@ export default function Tasks() {
       </div>
 
       {/* Filter tabs */}
-      <div className="flex items-center gap-1 px-6 py-3 border-b border-gray-200 dark:border-gray-800">
+      <div className="flex items-center gap-1 px-6 py-3 border-b border-gray-200">
         {FILTERS.map(({ label }) => (
           <button
             key={label}
@@ -202,8 +202,8 @@ export default function Tasks() {
             className={clsx(
               'px-3 py-1 rounded-full text-xs font-medium transition-colors',
               filter === label
-                ? 'bg-brand-600 text-white'
-                : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800',
+                ? 'bg-brand-600 text-accent-ink'
+                : 'text-gray-500 hover:bg-gray-100',
             )}
           >
             {label}
@@ -220,7 +220,7 @@ export default function Tasks() {
       <div className="flex-1 overflow-y-auto px-6 py-4">
         {sorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 gap-3 text-center">
-            <CheckSquare size={40} className="text-gray-300 dark:text-gray-700" />
+            <CheckSquare size={40} className="text-gray-300" />
             <p className="text-sm text-gray-400">No tasks here</p>
             <Button size="sm" variant="secondary" onClick={() => setCreateOpen(true)}>
               <Plus size={14} /> Create one
@@ -265,11 +265,11 @@ export default function Tasks() {
           />
           <div className="flex gap-3">
             <div className="flex flex-col gap-1 flex-1">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Priority</label>
+              <label className="text-sm font-medium text-gray-700">Priority</label>
               <select
                 value={form.priority}
                 onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as TaskPriority }))}
-                className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm px-3 py-2 text-gray-900 dark:text-gray-100 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-300"
+                className="rounded-lg border border-gray-300 bg-paper text-sm px-3 py-2 text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-300"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -298,7 +298,7 @@ export default function Tasks() {
 
       {/* Delete confirm */}
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Task" size="sm">
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+        <p className="text-sm text-gray-600 mb-4">
           This task will be permanently deleted.
         </p>
         <div className="flex justify-end gap-2">

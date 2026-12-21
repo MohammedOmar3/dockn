@@ -24,11 +24,11 @@ function EditorToolbar({ editor }: { editor: ReturnType<typeof useEditor> }) {
     clsx(
       'px-2 py-1 rounded text-xs font-medium transition-colors',
       active
-        ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100'
-        : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800',
+        ? 'bg-gray-200 text-gray-900'
+        : 'text-gray-500 hover:bg-gray-100',
     )
   return (
-    <div className="flex items-center gap-0.5 px-6 py-2 border-b border-gray-100 dark:border-gray-800 flex-wrap">
+    <div className="flex items-center gap-0.5 px-6 py-2 border-b border-gray-100 flex-wrap">
       {[
         { label: 'B', action: () => editor.chain().focus().toggleBold().run(), active: editor.isActive('bold') },
         { label: 'I', action: () => editor.chain().focus().toggleItalic().run(), active: editor.isActive('italic') },
@@ -106,7 +106,7 @@ export default function Logs() {
     ],
     content: toEditorContent(log?.content),
     editorProps: {
-      attributes: { class: 'prose dark:prose-invert max-w-none focus:outline-none' },
+      attributes: { class: 'prose max-w-none focus:outline-none' },
     },
     onUpdate: ({ editor }) => {
       if (!logLoaded) return
@@ -133,24 +133,24 @@ export default function Logs() {
   return (
     <div className="flex h-full flex-col">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigateDay(-1)}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
           >
             <ChevronLeft size={16} />
           </button>
           <div>
-            <h1 className="text-sm font-semibold text-gray-900 dark:text-white">
+            <h1 className="text-sm font-semibold text-gray-900">
               {formatDisplayDate(selectedDate)}
             </h1>
-            {isToday && <p className="text-xs text-brand-600 dark:text-brand-400">Today</p>}
+            {isToday && <p className="text-xs text-brand-600">Today</p>}
           </div>
           <button
             onClick={() => navigateDay(1)}
             disabled={isToday}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors disabled:opacity-40"
           >
             <ChevronRight size={16} />
           </button>
@@ -190,7 +190,7 @@ export default function Logs() {
 
       {isFuture ? (
         <div className="flex flex-col items-center justify-center flex-1 gap-3 text-center">
-          <BookText size={40} className="text-gray-300 dark:text-gray-700" />
+          <BookText size={40} className="text-gray-300" />
           <p className="text-sm text-gray-400">Can't log future dates</p>
           <Button size="sm" variant="secondary" onClick={() => setSelectedDate(today)}>
             Go to today
@@ -205,7 +205,7 @@ export default function Logs() {
             </div>
           </div>
           {upsertLog.isPending && (
-            <div className="px-6 py-2 text-xs text-gray-400 border-t border-gray-100 dark:border-gray-800">
+            <div className="px-6 py-2 text-xs text-gray-400 border-t border-gray-100">
               Saving…
             </div>
           )}
