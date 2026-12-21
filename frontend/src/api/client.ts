@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? ''
+// Always same-origin: Vite proxies /api in dev and Vercel rewrites /api to Railway in production.
+// A cross-site API host would make Safari drop the login cookies as third-party.
+const API_BASE = ''
 
 export class ApiError extends Error {
   constructor(

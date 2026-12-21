@@ -3,6 +3,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/:path((?!chat$).*)",
+      "destination": "https://dockn-production.up.railway.app/api/:path"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -7,6 +7,7 @@ import { MAX_UPLOAD_BYTES, notebooksApi, notesApi, tasksApi, uploadsApi, whitebo
 import type { Notebook, Task } from '@/types'
 import { addDays, todayString } from '@/lib/dates'
 import { apiErrorMessage } from '@/lib/errors'
+import { prepareImage } from '@/lib/images'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
 import { ErrorState, Kbd, Skeleton } from '@/components/ui/kit'
@@ -194,10 +195,11 @@ function Day({ date }: { date: string }) {
   const addPhoto = async (file: File | undefined) => {
     if (!file || !doc) return
     if (!ACCEPT.split(',').includes(file.type)) return toast.error('That file isn’t a JPEG, PNG or WebP image.')
-    if (file.size > MAX_UPLOAD_BYTES) return toast.error('That photo is over 15 MB.')
     setUploading(true)
     try {
-      const up = await uploadsApi.upload(file, 'journal')
+      const ready = await prepareImage(file)
+      if (ready.size > MAX_UPLOAD_BYTES) return toast.error('That photo is over 15 MB.')
+      const up = await uploadsApi.upload(ready, 'journal')
       const next: DayDoc = { v: 2, entries: [...doc.entries, { id: newId(), at: entryTime(date), type: 'photo', uploadId: up.id, caption: '' }] }
       await saveNow(next)
       void refresh()

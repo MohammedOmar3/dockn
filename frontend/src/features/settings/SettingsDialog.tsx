@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input'
 import { SegmentedControl, ThemeSwatch } from '@/components/ui/kit'
 import { useToast } from '@/components/ui/Toast'
 import { apiErrorMessage } from '@/lib/errors'
+import { prepareImage } from '@/lib/images'
 import { useAppearance } from '@/themes/ThemeProvider'
 import { THEMES, getTheme, type Mode, type ThemeKey } from '@/themes/registry'
 
@@ -118,10 +119,11 @@ function CoverPane({ onClose }: { onClose: () => void }) {
   const onFile = async (f: File | undefined) => {
     if (!f) return
     if (!ACCEPT.split(',').includes(f.type)) return toast.error('That file isn’t a JPEG, PNG or WebP image.')
-    if (f.size > MAX_UPLOAD_BYTES) return toast.error('That photo is over 15 MB.')
     setBusy(true)
     try {
-      const up = await uploadsApi.upload(f, 'cover')
+      const ready = await prepareImage(f)
+      if (ready.size > MAX_UPLOAD_BYTES) return toast.error('That photo is over 15 MB.')
+      const up = await uploadsApi.upload(ready, 'cover')
       await setCover(`upload:${up.id}`)
     } catch (err) {
       toast.error(apiErrorMessage(err))
