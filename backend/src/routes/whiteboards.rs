@@ -140,6 +140,17 @@ async fn update_whiteboard(
     .await?
     .ok_or(AppError::NotFound)?;
 
+    let _ = crate::services::activity_service::write_activity_throttled(
+        &state.pool,
+        auth.user_id,
+        "whiteboard_updated",
+        wb.id,
+        "whiteboard",
+        &format!("Edited whiteboard: {}", wb.title),
+        30,
+    )
+    .await;
+
     Ok(Json(wb))
 }
 

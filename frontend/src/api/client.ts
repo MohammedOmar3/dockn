@@ -112,6 +112,11 @@ export const authApi = {
 
 // ── Tasks ────────────────────────────────────────────────────────────────────
 
+export const daysApi = {
+  get: (date: string, tz: string) =>
+    request<import('@/types').DayResponse>(`/api/days/${date}?tz=${encodeURIComponent(tz)}`),
+}
+
 export const preferencesApi = {
   update: (body: import('@/types').PreferencesDto) =>
     request<import('@/types').User>('/api/preferences', { method: 'PUT', body: JSON.stringify(body) }),
@@ -132,6 +137,8 @@ export const tasksApi = {
     request<void>(`/api/tasks/${id}`, { method: 'DELETE' }),
   addTag: (taskId: string, tagId: string) =>
     request<void>(`/api/tasks/${taskId}/tags/${tagId}`, { method: 'POST' }),
+  carryOver: (body: import('@/types').CarryOverDto) =>
+    request<import('@/types').Task[]>('/api/tasks/carry-over', { method: 'POST', body: JSON.stringify(body) }),
   removeTag: (taskId: string, tagId: string) =>
     request<void>(`/api/tasks/${taskId}/tags/${tagId}`, { method: 'DELETE' }),
 }

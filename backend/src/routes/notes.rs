@@ -196,13 +196,14 @@ async fn update_note(
     .await?
     .ok_or(AppError::NotFound)?;
 
-    let _ = activity_service::write_activity(
+    let _ = activity_service::write_activity_throttled(
         &state.pool,
         auth.user_id,
         "note_updated",
-        Some(note.id),
+        note.id,
         "note",
         &format!("Updated note: {}", note.title),
+        30,
     )
     .await;
 

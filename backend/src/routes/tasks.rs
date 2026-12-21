@@ -7,7 +7,7 @@ use axum::{
     routing::{delete, get, post, put},
     Json, Router,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use validator::Validate;
 
@@ -29,7 +29,7 @@ pub struct TaskWithTags {
 }
 
 /// Load all tags for a single task.
-async fn load_tags(pool: &sqlx::PgPool, task_id: Uuid) -> Result<Vec<Tag>, sqlx::Error> {
+pub(crate) async fn load_tags(pool: &sqlx::PgPool, task_id: Uuid) -> Result<Vec<Tag>, sqlx::Error> {
     sqlx::query_as!(
         Tag,
         r#"
@@ -48,6 +48,7 @@ async fn load_tags(pool: &sqlx::PgPool, task_id: Uuid) -> Result<Vec<Tag>, sqlx:
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(list_tasks).post(create_task))
+        .route("/carry-over", post(carry_over))
         .route("/:id", get(get_task).put(update_task).delete(delete_task))
         .route("/:id/tags/:tag_id", post(add_tag).delete(remove_tag))
 }
@@ -347,4 +348,50 @@ async fn remove_tag(
     }
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+struct CarryOverDto {
+    task_ids: Vec<Uuid>,
+    action: String,
+    date: chrono::NaiveDate,
+}
+
+/// Answer the day's leftovers: bring them into the day, or let them go (clear the due date).
+async fn carry_over(
+    State(state): State<Arc<AppState>>,
+    auth: AuthUser,
+    Json(body): Json<CarryOverDto>,
+) -> AppResult<Json<Vec<Task>>> {
+    let due = match body.action.as_str() {
+        "bring_in" => Some(body.date),
+        "let_go" => None,
+        _ => return Err(AppError::BadRequest("Unknown action".into())),
+    };
+    if body.task_ids.is_empty() {
+        return Ok(Json(vec![]));
+    }
+    let tasks = sqlx::query_as!(
+        Task,
+        r#"
+        UPDATE tasks SET due_date = $1
+        WHERE user_id = $2 AND id = ANY($3)
+        RETURNING id, user_id, title, description,
+                  status AS "status: TaskStatus",
+                  priority AS "priority: TaskPriority",
+                  due_date, created_at, updated_at
+        "#,
+        due,
+        auth.user_id,
+        &body.task_ids
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let n = tasks.len();
+    let what = if n == 1 { "1 task".to_string() } else { format!("{n} tasks") };
+    let description = if due.is_some() { format!("Brought {what} into the day") } else { format!("Let {what} go") };
+    let _ = activity_service::write_activity(&state.pool, auth.user_id, "tasks_carried", None, "task", &description).await;
+
+    Ok(Json(tasks))
 }

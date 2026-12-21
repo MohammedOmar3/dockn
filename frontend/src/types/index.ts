@@ -215,3 +215,19 @@ export interface LoginDto {
 export interface AuthResponse {
   user: User
 }
+
+// ── Day page ──────────────────────────────────────────────────────────────────
+
+export interface DayResponse {
+  date: string
+  log: DailyLog | null
+  plan: Task[]
+  leftovers: Task[]
+  activity: Activity[]
+}
+
+export interface CarryOverDto {
+  task_ids: string[]
+  action: 'bring_in' | 'let_go'
+  date: string
+}

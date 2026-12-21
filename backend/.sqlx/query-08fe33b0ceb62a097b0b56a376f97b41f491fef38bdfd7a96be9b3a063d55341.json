@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO activities (user_id, activity_type, entity_id, entity_type, description)\n        SELECT $1, $2, $3, $4, $5\n        WHERE NOT EXISTS (\n            SELECT 1 FROM activities\n            WHERE user_id = $1 AND activity_type = $2 AND entity_id = $3\n              AND timestamp > NOW() - make_interval(mins => $6)\n        )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "08fe33b0ceb62a097b0b56a376f97b41f491fef38bdfd7a96be9b3a063d55341"
+}
