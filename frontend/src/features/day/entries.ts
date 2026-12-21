@@ -47,6 +47,13 @@ function isDayDoc(value: unknown): value is DayDoc {
 /** Reads any stored content as a v2 day document. */
 export function toDayDoc(content: unknown, fallbackAt: string): DayDoc {
   if (isDayDoc(content)) return content
+  if (typeof content === 'string') {
+    // Very old logs stored plain text: keep it as one paragraph per line.
+    const lines = content.split('\n').filter((l) => l.trim())
+    if (lines.length === 0) return { v: 2, entries: [] }
+    const doc: JSONContent = { type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) }
+    return { v: 2, entries: [{ id: newId(), at: fallbackAt, type: 'text', doc }] }
+  }
   const doc = content as JSONContent | null
   if (!doc || doc.type !== 'doc' || isEmptyDoc(doc)) return { v: 2, entries: [] }
   return { v: 2, entries: [{ id: newId(), at: fallbackAt, type: 'text', doc }] }

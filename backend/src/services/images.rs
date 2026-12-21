@@ -5,6 +5,8 @@ use crate::error::AppError;
 pub const FULL_MAX: u32 = 2560;
 pub const THUMB_MAX: u32 = 640;
 pub const JPEG_QUALITY: u8 = 82;
+/// Longest side we will decode; bigger files could exhaust memory.
+pub const MAX_SIDE: u32 = 12_000;
 
 pub struct Processed {
     pub full: Vec<u8>,
@@ -62,7 +64,16 @@ pub fn process(bytes: &[u8]) -> Result<Processed, AppError> {
     if !matches!(format, image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP) {
         return Err(not_an_image());
     }
-    let decoded = image::load_from_memory_with_format(bytes, format).map_err(|_| not_an_image())?;
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_SIDE);
+    limits.max_image_height = Some(MAX_SIDE);
+    limits.max_alloc = Some(512 * 1024 * 1024);
+    reader.limits(limits);
+    let decoded = reader.decode().map_err(|e| match e {
+        image::ImageError::Limits(_) => AppError::BadRequest("That photo is too large to open. Try one under 12,000 pixels wide.".into()),
+        _ => not_an_image(),
+    })?;
     let img = upright(decoded, if format == image::ImageFormat::Jpeg { orientation(bytes) } else { 1 });
     let full = fit(&img, FULL_MAX);
     let thumb = fit(&img, THUMB_MAX);
@@ -121,6 +132,12 @@ mod tests {
         assert_eq!((out.width, out.height), (2560, 853));
         let thumb = image::load_from_memory(&out.thumb).unwrap();
         assert_eq!((thumb.width(), thumb.height()), (640, 213));
+    }
+
+    #[test]
+    fn rejects_huge_dimensions() {
+        let err = process(&encode(13_000, 4, ImageFormat::Png)).err().expect("rejected");
+        assert!(matches!(err, AppError::BadRequest(ref m) if m == "That photo is too large to open. Try one under 12,000 pixels wide."));
     }
 
     #[test]

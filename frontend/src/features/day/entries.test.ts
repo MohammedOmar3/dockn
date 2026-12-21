@@ -17,6 +17,12 @@ describe('day entries', () => {
     expect(toDayDoc({ type: 'doc', content: [{ type: 'paragraph' }] }, 'x').entries).toEqual([])
   })
 
+  it('keeps legacy plain-text content as one entry instead of dropping it', () => {
+    const d = toDayDoc('Old plain log', '2026-12-01T10:00:00.000Z')
+    expect(d.entries).toHaveLength(1)
+    expect(JSON.stringify(d.entries[0])).toContain('Old plain log')
+  })
+
   it('keeps a v2 doc as it is', () => {
     const v2 = { v: 2, entries: [{ id: 'a', at: '2026-12-21T08:00:00.000Z', type: 'photo', uploadId: 'u', caption: 'Lake' }] }
     expect(toDayDoc(v2, 'x')).toEqual(v2)
