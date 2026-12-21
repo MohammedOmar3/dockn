@@ -58,6 +58,11 @@
   outline: none;
 }
 
+/* Journal entries on the day page grow with their text. */
+.ProseMirror.day-editor {
+  min-height: 1.7em;
+}
+
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;

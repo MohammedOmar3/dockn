@@ -161,7 +161,7 @@ export default function Whiteboards() {
       {/* Sidebar */}
       <aside className="w-56 shrink-0 flex flex-col border-r border-gray-200 bg-paper overflow-hidden">
         <div className="flex items-center justify-between px-3 py-3 border-b border-gray-200">
-          <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <span className="text-xs font-semibold text-gray-400">
             Whiteboards
           </span>
           <div className="flex items-center gap-1">

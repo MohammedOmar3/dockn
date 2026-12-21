@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
 import { ThemeProvider } from '@/themes/ThemeProvider'
@@ -13,10 +13,12 @@ import Register from '@/pages/auth/Register'
 import Journal from '@/pages/Journal'
 import Notes from '@/pages/Notes'
 import Tasks from '@/pages/Tasks'
-import Whiteboards from '@/pages/Whiteboards'
-import Chat from '@/pages/Chat'
 import NotFound from '@/pages/NotFound'
 import { DayPage } from '@/features/day/DayPage'
+
+// Heavy pages load on demand (Excalidraw, the AI chat).
+const Whiteboards = lazy(() => import('@/pages/Whiteboards'))
+const Chat = lazy(() => import('@/pages/Chat'))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,7 +26,11 @@ const queryClient = new QueryClient({
   },
 })
 
-const page = (el: ReactNode) => <RouteErrorBoundary>{el}</RouteErrorBoundary>
+const page = (el: ReactNode) => (
+  <RouteErrorBoundary>
+    <Suspense fallback={null}>{el}</Suspense>
+  </RouteErrorBoundary>
+)
 
 function AppRoutes() {
   return (

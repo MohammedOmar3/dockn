@@ -82,7 +82,7 @@ export function SearchModal() {
             )}
             {data && data.tasks.length > 0 && (
               <section className="py-2">
-                <p className="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p className="px-4 py-1 text-xs font-semibold text-gray-400">
                   Tasks
                 </p>
                 {data.tasks.map((task) => (
@@ -104,7 +104,7 @@ export function SearchModal() {
             )}
             {data && data.notes.length > 0 && (
               <section className="py-2">
-                <p className="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p className="px-4 py-1 text-xs font-semibold text-gray-400">
                   Notes
                 </p>
                 {data.notes.map((note) => (
@@ -127,7 +127,7 @@ export function SearchModal() {
             )}
             {data && data.logs.length > 0 && (
               <section className="py-2">
-                <p className="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p className="px-4 py-1 text-xs font-semibold text-gray-400">
                   Logs
                 </p>
                 {data.logs.map((log: { id: string; log_date: string; content_snippet: string }) => (

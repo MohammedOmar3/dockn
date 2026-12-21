@@ -1,3 +1,4 @@
+import { formatDue, isOverdue } from './tasksDue'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, CheckSquare, Square, Calendar } from 'lucide-react'
@@ -23,10 +24,6 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
   cancelled: 'Cancelled',
 }
 
-function isOverdue(task: Task): boolean {
-  if (!task.due_date || task.status === 'done' || task.status === 'cancelled') return false
-  return new Date(task.due_date) < new Date()
-}
 
 function TaskCard({
   task,
@@ -65,8 +62,8 @@ function TaskCard({
           <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{task.description}</p>
         )}
         <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <span className={clsx('text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full', PRIORITY_COLORS[task.priority])}>
-            {task.priority}
+          <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', PRIORITY_COLORS[task.priority])}>
+            {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
           </span>
           <span className="text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
             {STATUS_LABELS[task.status]}
@@ -74,7 +71,7 @@ function TaskCard({
           {task.due_date && (
             <span className={clsx('flex items-center gap-1 text-[10px]', overdue ? 'text-red-500' : 'text-gray-400')}>
               <Calendar size={10} />
-              {new Date(task.due_date).toLocaleDateString()}
+              {formatDue(task.due_date)}
               {overdue && ' overdue'}
             </span>
           )}
@@ -137,7 +134,7 @@ export default function Tasks() {
     if (!a.due_date && !b.due_date) return 0
     if (!a.due_date) return 1
     if (!b.due_date) return -1
-    return new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
+    return a.due_date.localeCompare(b.due_date)
   })
 
   const createTask = useMutation({
@@ -179,16 +176,16 @@ export default function Tasks() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+      <div className="flex items-center justify-between px-6 pb-4 pt-6 lg:px-10">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900">Tasks</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-ink">Tasks</h1>
           {overdueCnt > 0 && (
             <p className="text-xs text-red-500 mt-0.5">
               {overdueCnt} overdue task{overdueCnt > 1 ? 's' : ''}
             </p>
           )}
         </div>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
+        <Button variant="primary" onClick={() => setCreateOpen(true)}>
           <Plus size={14} /> New task
         </Button>
       </div>

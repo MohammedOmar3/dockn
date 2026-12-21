@@ -48,6 +48,8 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
     if (!editor) return
     const { $from } = editor.state.selection
     editor.chain().focus().deleteRange({ from: $from.start(), to: $from.end() }).run()
+    // Don't leave the emptied line behind when it isn't the only one.
+    if (editor.state.doc.childCount > 1 && !editor.state.selection.$from.parent.textContent) editor.commands.deleteNode('paragraph')
     setMenu(null)
     if (kind === 'photo') onPhoto()
     else {
@@ -63,7 +65,12 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
     content: content ?? undefined,
     autofocus: autoFocus ? 'end' : false,
     editorProps: {
-      attributes: { class: 'prose max-w-[64ch] text-base leading-[1.7] text-ink focus:outline-none' },
+      attributes: {
+        class: 'day-editor prose max-w-[64ch] text-base leading-[1.7] text-ink focus:outline-none',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': placeholder ?? 'Journal entry',
+      },
       handleKeyDown: (_view, event) => {
         const m = menuRef.current
         if (!m) return false

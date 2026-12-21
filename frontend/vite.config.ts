@@ -4,6 +4,10 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
+  // Excalidraw 0.17 reads process.env.IS_PREACT at import time; browsers have no `process`.
+  define: {
+    'process.env.IS_PREACT': JSON.stringify('false'),
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

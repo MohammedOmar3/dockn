@@ -44,6 +44,9 @@ async fn create_tag(
 ) -> AppResult<(StatusCode, Json<Tag>)> {
     body.validate()
         .map_err(|e| AppError::BadRequest(e.to_string()))?;
+    if let Some(c) = &body.color {
+        crate::models::tag::check_tag_color(c)?;
+    }
 
     let name_lower = body.name.to_lowercase();
     let tag = sqlx::query_as!(
@@ -55,7 +58,7 @@ async fn create_tag(
         "#,
         auth.user_id,
         name_lower.trim(),
-        body.color.unwrap_or_else(|| "#6366f1".to_string())
+        body.color.unwrap_or_else(|| "blue".to_string())
     )
     .fetch_one(&state.pool)
     .await?;
@@ -71,6 +74,9 @@ async fn update_tag(
 ) -> AppResult<Json<Tag>> {
     body.validate()
         .map_err(|e| AppError::BadRequest(e.to_string()))?;
+    if let Some(c) = &body.color {
+        crate::models::tag::check_tag_color(c)?;
+    }
 
     let tag = sqlx::query_as!(
         Tag,
