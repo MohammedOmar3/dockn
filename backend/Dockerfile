@@ -1,5 +1,7 @@
 # Stage 1: Build
-FROM rust:latest AS builder
+# Pinned: sqlx-postgres 0.7.4 fails to compile on newer rustc (never-type fallback, rust#148922).
+# bookworm matches the runtime image glibc.
+FROM rust:1.95-bookworm AS builder
 
 RUN apt-get update && apt-get install -y pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
 
