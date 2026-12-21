@@ -37,22 +37,22 @@ export function Modal({ open, onClose, title, children, size = 'md', className }
     >
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-[color-mix(in_oklab,var(--color-scrim)_45%,transparent)] backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
       {/* Panel */}
       <div
         className={clsx(
-          'relative z-10 w-full rounded-xl bg-paper shadow-2xl',
-          'border border-gray-200',
+          'relative z-10 w-full rounded-window bg-paper shadow-float animate-slide-up',
+          '',
           SIZES[size],
           className,
         )}
       >
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-            <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+          <div className="flex items-center justify-between px-6 py-4 border-b border-rule">
+            <h2 className="font-display text-lg font-semibold tracking-tight text-ink">{title}</h2>
             <button
               onClick={onClose}
               className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
