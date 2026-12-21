@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dockn: your whole day, on one page</title>
+<meta name="description" content="dockn puts your tasks, journal, notes and whiteboards on today's page, in the order they happen.">
+<script>(function(){try{var d=document.documentElement,m=localStorage.getItem('dockn-mode'),t=localStorage.getItem('dockn-theme'),c=localStorage.getItem('dockn-cover');if(m==='system')delete d.dataset.mode;else if(m)d.dataset.mode=m;if(t)d.dataset.theme=t;if(c)d.dataset.cover=c;}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600&family=Onest:wght@300..600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="wp-lyngen.jpg" fetchpriority="high">
+<style>
+/* Hallmark · shape: the day log on a place, sections stamped with the hour they happen · genre: atmospheric · theme: custom · job: sign up · idea: "Everything you do today lands on one page, in the order it happened, in a place you chose" · vibe: "real places, calm pages, exact type"
+ * paper: oklch(16.5% 0.012 255) dark, oklch(97.6% 0.006 255) light · accent: taken from the active place · display: Funnel Display · body: Onest · outlier: JetBrains Mono for clock times and keys only · hero: full-bleed photograph of the place, centred head, the product window rising out of it onto the page · nav: floating pill on blur, wordmark, three anchors, two actions · footer: one line with links and photo credits · imagery: photographs, Wikimedia Commons, 6 · signature: the place you pick re-skins the whole site, live
+ * axes: dark/geometric-sans/chromatic-green · posture: committed, the place carries the surface · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V5 · weakest: S, a photo hero is common; made it specific by letting the visitor change the place and watch every surface follow */
+/* Hallmark · waive 47c · the built Today window sits inside data-slot="product-today" · the redesigned app does not run yet, a capture would show the old design */
+/* Hallmark · waive 29 · blurred photographs of the active place behind product panels, never animated · the place is the product's theme, shown working */
+/* Hallmark · waive 77 · Bring in and Let go sit on a 440px photograph of the place, and the close is one line with Start today’s page · the photograph is the mass, a band of one line and an action once a page */
+/* Hallmark · dismissed 42 · the nav is a floating pill on blur over the photograph, named in the stamp, not the hairline bar */
+/* Hallmark · answered F4 · the close repeats the hero's filled button because both start the same sign-up */
+@import url("./tokens.css");
+@import url("./base.css");
+
+body { font-weight: var(--weight-body); }
+.icon { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; }
+.kbd { font: 400 var(--text-2xs)/1 var(--font-outlier); color: var(--color-muted); border: 1px solid var(--color-rule); border-radius: var(--space-2xs); padding: var(--space-3xs) var(--space-2xs); white-space: nowrap; }
+
+/* Controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg); border-radius: var(--radius-pill); box-shadow: 0 1px 2px color-mix(in oklab, var(--color-scrim) 25%, transparent), inset 0 1px 0 color-mix(in oklab, var(--color-on-photo) 25%, transparent); border: 1px solid color-mix(in oklab, var(--color-accent) 70%, var(--color-ink)); background: var(--color-accent); color: var(--color-accent-ink); font: 500 var(--text-md)/1 var(--font-body); white-space: nowrap; text-decoration: none; cursor: pointer; transition: filter var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.btn:hover { filter: brightness(1.07); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; filter: none; }
+.btn--quiet { background: var(--color-paper); border-color: color-mix(in oklab, var(--color-ink) 24%, transparent); color: var(--color-ink); min-height: 44px; padding: 0 var(--space-md); font-size: var(--text-sm); box-shadow: 0 1px 2px color-mix(in oklab, var(--color-scrim) 14%, transparent); }
+.btn--quiet:hover { background: var(--color-paper-2); border-color: color-mix(in oklab, var(--color-ink) 42%, transparent); filter: none; }
+.btn--photo { background: color-mix(in oklab, var(--color-on-photo) 14%, transparent); border-color: color-mix(in oklab, var(--color-on-photo) 28%, transparent); color: var(--color-on-photo); backdrop-filter: blur(12px); }
+.btn--photo:hover { background: color-mix(in oklab, var(--color-on-photo) 24%, transparent); filter: none; }
+.btn--small { min-height: 44px; padding: 0 var(--space-md); font-size: var(--text-sm); }
+
+/* Nav: a floating pill on blur over the place */
+.nav { position: fixed; top: var(--space-md); left: 50%; transform: translateX(-50%); z-index: var(--z-sticky-nav); width: min(1120px, calc(100% - 2 * var(--space-md))); display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-scrim) 42%, transparent); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid color-mix(in oklab, var(--color-on-photo) 14%, transparent); color: var(--color-on-photo); }
+.wordmark { font: 600 var(--text-xl)/1 var(--font-display); letter-spacing: -0.035em; color: inherit; text-decoration: none; display: inline-flex; align-items: baseline; gap: var(--space-3xs); margin-right: auto; }
+.wordmark i { width: 7px; height: 7px; border-radius: var(--space-3xs); background: var(--color-accent); display: inline-block; }
+.nav a.link { color: var(--color-on-photo-2); text-decoration: none; font-size: var(--text-sm); padding: 0 var(--space-sm); min-height: 40px; display: inline-flex; align-items: center; border-radius: var(--radius-pill); transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.nav a.link:hover { color: var(--color-on-photo); background: color-mix(in oklab, var(--color-on-photo) 10%, transparent); }
+.nav .btn { min-height: 40px; font-size: var(--text-sm); padding: 0 var(--space-md); }
+.iconbtn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-pill); border: 0; background: transparent; color: inherit; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.iconbtn:hover { background: color-mix(in oklab, var(--color-on-photo) 12%, transparent); }
+
+/* Hero: the place, full bleed, the product rising out of it */
+.hero { position: relative; isolation: isolate; padding-top: 148px; }
+.hero::before { content: ""; position: absolute; inset: 0 0 220px 0; z-index: -2; background: var(--wallpaper); background-size: cover; background-position: var(--wallpaper-pos); }
+.hero::after { content: ""; position: absolute; inset: 0 0 220px 0; z-index: -1; background: radial-gradient(60% 34% at 50% 26%, color-mix(in oklab, var(--color-scrim) 62%, transparent) 0%, transparent 100%), linear-gradient(180deg, color-mix(in oklab, var(--color-scrim) 50%, transparent) 0%, color-mix(in oklab, var(--color-scrim) 15%, transparent) 50%, transparent 72%, var(--color-paper) 100%); }
+.hero .copy { text-align: center; color: var(--color-on-photo); }
+.hero h1 { font: 600 var(--text-display)/1 var(--font-display); letter-spacing: -0.04em; max-width: 16ch; margin-inline: auto; text-shadow: 0 2px 30px var(--color-scrim); }
+.hero .lede { margin: var(--space-md) auto 0; font-size: var(--text-lead); line-height: 1.5; color: var(--color-on-photo); max-width: 40ch; text-shadow: 0 1px 16px var(--color-scrim); }
+.hero .actions { margin-top: var(--space-lg); display: flex; justify-content: center; gap: var(--space-sm); flex-wrap: wrap; }
+.place { position: absolute; right: var(--gutter); top: 520px; font-size: var(--text-xs); color: var(--color-on-photo-2); z-index: 1; }
+
+/* The product window, built in a slot */
+.wrap { position: relative; width: min(1120px, calc(100% - 2 * var(--gutter))); margin: var(--space-xl) auto 0; }
+.window { position: relative; isolation: isolate; height: 560px; border-radius: var(--radius-window); overflow: hidden; display: grid; grid-template-columns: 196px minmax(0, 1fr); padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; box-shadow: var(--shadow-float); outline: 1px solid color-mix(in oklab, var(--color-on-photo) 18%, transparent); outline-offset: -1px; }
+.window::before { content: ""; position: absolute; inset: -60px; z-index: -2; background: var(--wallpaper); background-size: cover; background-position: var(--wallpaper-pos); filter: blur(40px) saturate(1.3); }
+.window::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-veil); }
+.w-side { padding: var(--space-sm) var(--space-sm); display: flex; flex-direction: column; gap: var(--space-3xs); font-size: var(--text-xs); color: var(--color-ink-2); }
+.w-side .wm { font: 600 var(--text-lg)/1 var(--font-display); letter-spacing: -0.035em; color: var(--color-ink); padding: var(--space-2xs) var(--space-xs) var(--space-md); display: inline-flex; align-items: baseline; gap: var(--space-3xs); }
+.w-side .wm i { width: 6px; height: 6px; border-radius: var(--space-3xs); background: var(--color-accent); display: inline-block; }
+.w-nav { display: flex; align-items: center; gap: var(--space-xs); min-height: 28px; padding: 0 var(--space-xs); border-radius: 6px; }
+.w-nav.on { background: color-mix(in oklab, var(--color-paper) 75%, transparent); color: var(--color-ink); font-weight: 500; }
+.w-nav.on .icon { color: var(--color-accent-text); }
+.w-nav .icon { width: 14px; height: 14px; }
+.w-sheet { border-radius: 12px; background: var(--color-paper); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-card); }
+.w-cover { height: 150px; flex-shrink: 0; position: relative; background: var(--wallpaper); background-size: cover; background-position: var(--wallpaper-pos); }
+.w-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, var(--color-paper) 100%); }
+.w-page { padding: 0 var(--space-xl); margin-top: -36px; position: relative; z-index: 1; }
+.w-page .dn { font: 600 var(--text-2xl)/1.05 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); margin-left: var(--space-2xl); }
+.w-page .sum { margin: var(--space-2xs) 0 var(--space-lg) var(--space-2xl); font-size: var(--text-xs); color: var(--color-ink-2); }
+.row { display: grid; grid-template-columns: 64px minmax(0, 1fr); padding-bottom: var(--space-md); position: relative; }
+.row::before { content: ""; position: absolute; left: 48px; top: var(--space-xs); bottom: 0; width: 1px; background: var(--color-rule); }
+.t { font: 400 var(--text-2xs)/1.9 var(--font-outlier); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.tasks { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; align-items: center; gap: var(--space-sm); min-height: 34px; border-bottom: 1px solid var(--color-rule); font-size: var(--text-sm); color: var(--color-ink); }
+.task .chip { margin-left: auto; }
+.chip { font-size: var(--text-2xs); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--tag) 24%, transparent); color: var(--color-ink); white-space: nowrap; }
+.chip.design { --tag: var(--tag-design); } .chip.backend { --tag: var(--tag-backend); } .chip.home { --tag: var(--tag-home); }
+.box { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--color-muted); flex-shrink: 0; display: grid; place-items: center; }
+.box.on { background: var(--color-accent); border-color: var(--color-accent); }
+.box.on::after { content: ""; width: 7px; height: 4px; border-left: 2px solid var(--color-accent-ink); border-bottom: 2px solid var(--color-accent-ink); transform: translateY(-1px) rotate(-45deg); }
+.done { color: var(--color-muted); text-decoration: line-through; }
+.mini { display: flex; gap: var(--space-sm); align-items: center; }
+.mini img { width: 128px; height: 80px; object-fit: cover; border-radius: 8px; }
+.mini p, p.mini { font-size: var(--text-sm); color: var(--color-ink); line-height: 1.6; max-width: 46ch; }
+
+.float { position: absolute; z-index: 2; border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-float); outline: 1px solid var(--color-rule); outline-offset: -1px; }
+.palette-f { right: -56px; top: 210px; width: 380px; }
+.palette-f .q { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-rule); font-size: var(--text-md); color: var(--color-ink); }
+.palette-f .q .kbd { margin-left: auto; }
+.palette-f ul { list-style: none; margin: 0; padding: var(--space-xs); }
+.palette-f li { display: flex; align-items: center; gap: var(--space-sm); min-height: 40px; padding: 0 var(--space-sm); border-radius: var(--radius-input); font-size: var(--text-sm); color: var(--color-ink); }
+.palette-f li.on { background: var(--color-paper-2); }
+.palette-f li small { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+.palette-f mark { background: color-mix(in oklab, var(--color-accent) 30%, transparent); color: inherit; border-radius: var(--space-3xs); }
+.toast-f { left: -40px; bottom: 72px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-sm); outline: 0; }
+.toast-f b { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; padding: 0 var(--space-xs); }
+
+/* The day rail through the page */
+.sec { padding-top: var(--section-gap); }
+.chapter { display: grid; grid-template-columns: 96px minmax(0, 1fr); position: relative; }
+.chapter::before { content: ""; position: absolute; left: 70px; top: var(--space-sm); bottom: calc(var(--section-gap) * -1); width: 1px; background: var(--color-rule); }
+.chapter.last::before { display: none; }
+.hour { font: 400 var(--text-sm)/1 var(--font-outlier); color: var(--color-muted); padding-top: var(--space-sm); font-variant-numeric: tabular-nums; }
+.chapter h2, .close h2 { font: 600 var(--text-section)/1.04 var(--font-display); letter-spacing: var(--tracking-display); max-width: 18ch; }
+.chapter .lede { margin-top: var(--space-md); font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); max-width: 42ch; }
+.split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-columns); align-items: center; }
+.split .head { grid-column: 1 / span 4; }
+.split .work { grid-column: 5 / span 8; }
+.split.flip .head { grid-column: 9 / span 4; grid-row: 1; }
+.split.flip .work { grid-column: 1 / span 8; grid-row: 1; }
+
+/* Stages: the active place, blurred or sharp, under a floating product panel */
+.stage { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; padding: var(--space-2xl) var(--space-xl); min-height: 440px; display: grid; place-items: center; }
+.stage::before { content: ""; position: absolute; inset: -80px; z-index: -2; background: var(--wallpaper); background-size: cover; background-position: var(--wallpaper-pos); filter: blur(34px) saturate(1.35); }
+.stage::after { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in oklab, var(--color-scrim) 18%, transparent); }
+.stage--sharp { margin-top: var(--space-2xl); min-height: 620px; }
+.stage--sharp::before { inset: 0; filter: none; }
+.stage--sharp::after { background: linear-gradient(90deg, color-mix(in oklab, var(--color-scrim) 45%, transparent), transparent 60%); }
+.panel { width: 100%; max-width: 560px; border-radius: 14px; background: var(--color-paper); box-shadow: var(--shadow-float); padding: var(--space-lg); color: var(--color-ink); }
+.panel .q { font-size: var(--text-md); font-weight: 500; margin-bottom: var(--space-sm); }
+.panel ul { list-style: none; margin: 0; padding: 0; }
+.panel li { display: flex; align-items: center; gap: var(--space-sm); min-height: 56px; border-top: 1px solid var(--color-rule); }
+.panel li span { flex: 1; min-width: 0; }
+.panel li small { display: block; font-size: var(--text-xs); color: var(--color-muted); }
+.go { background: transparent; border: 0; color: var(--color-ink-2); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--color-ink) 25%, transparent); text-underline-offset: 0.25em; font: 500 var(--text-sm)/1 var(--font-body); min-height: 44px; padding: 0 var(--space-sm); border-radius: var(--radius-pill); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.go:hover { background: var(--color-paper-2); color: var(--color-ink); }
+
+.editor { width: 100%; max-width: 760px; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: var(--space-lg); align-items: start; }
+.editor .panel { max-width: none; padding: var(--space-xl); }
+.editor p { font-size: var(--text-lg); line-height: 1.7; }
+.editor figure { margin: var(--space-md) 0; }
+.editor figure img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
+.editor figcaption { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+.slash { color: var(--color-accent-text); }
+.caret { width: 2px; height: 1.1em; background: var(--color-accent); display: inline-block; vertical-align: -0.15em; }
+.menu { border-radius: 14px; background: var(--color-paper); box-shadow: var(--shadow-float); padding: var(--space-xs); margin-top: 160px; }
+.menu p { font-size: var(--text-xs); color: var(--color-muted); padding: var(--space-xs) var(--space-sm); }
+.menu ul { list-style: none; margin: 0; padding: 0; }
+.menu li { display: flex; align-items: center; gap: var(--space-sm); min-height: 42px; padding: 0 var(--space-sm); border-radius: var(--radius-input); font-size: var(--text-md); }
+.menu li[aria-selected="true"] { background: var(--color-paper-2); }
+.menu li .icon { color: var(--color-ink-2); }
+
+.find { width: 100%; max-width: 620px; border-radius: 14px; background: var(--color-paper); box-shadow: var(--shadow-float); overflow: hidden; }
+.find .q { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-rule); font-size: var(--text-xl); }
+.find .q .kbd { margin-left: auto; }
+.find table { width: 100%; border-collapse: collapse; }
+.find th { text-align: left; font: 500 var(--text-xs)/1 var(--font-body); color: var(--color-muted); padding: var(--space-md) var(--space-lg) var(--space-xs); }
+.find th.r, .find td.r { text-align: right; }
+.find td { padding: var(--space-sm) var(--space-lg); border-top: 1px solid var(--color-rule); font-size: var(--text-md); }
+.find td.r { color: var(--color-muted); font-size: var(--text-sm); white-space: nowrap; }
+.find tr.hit td { background: var(--color-paper-2); }
+.find mark { background: color-mix(in oklab, var(--color-accent) 30%, transparent); color: var(--color-ink); border-radius: var(--space-3xs); }
+
+/* Places */
+.places { margin-top: var(--space-md); border: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+.group-h { margin-top: var(--space-2xl); display: flex; align-items: baseline; gap: var(--space-md); }
+.group-h h3 { font: 600 var(--text-title)/1.2 var(--font-display); letter-spacing: -0.02em; }
+.group-h p { font-size: var(--text-sm); color: var(--color-ink-2); }
+.places legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tile label { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-sm); aspect-ratio: 16 / 10; padding: var(--space-md); border-radius: 14px; overflow: hidden; cursor: pointer; color: var(--color-on-photo); outline: 2px solid transparent; outline-offset: 3px; }
+.tile label::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--wp); background-size: cover; background-position: var(--wp-pos); transition: transform var(--dur-long) var(--ease-out); }
+.tile label::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, color-mix(in oklab, var(--color-scrim) 70%, transparent) 0%, transparent 55%); }
+.tile label:hover::before { transform: scale(1.03); }
+.tile input:checked + label { outline-color: var(--color-accent); }
+.tile input:focus-visible + label { outline-color: var(--color-focus); }
+.tile b { font: 600 var(--text-xl)/1.1 var(--font-display); letter-spacing: -0.02em; display: block; }
+.tile small { font-size: var(--text-xs); color: var(--color-on-photo-2); }
+.tile .tier { font-size: var(--text-xs); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-on-photo) 18%, transparent); backdrop-filter: blur(8px); }
+.modes { margin-top: var(--space-lg); }
+
+.plans { margin-top: var(--space-2xl); width: 100%; border-collapse: collapse; }
+.plans th, .plans td { text-align: left; padding: var(--space-md) var(--space-lg) var(--space-md) 0; border-bottom: 1px solid var(--color-rule); vertical-align: top; }
+.plans thead th { font: 600 var(--text-title)/1.2 var(--font-display); letter-spacing: -0.02em; border-bottom-color: var(--color-ink-2); }
+.plans thead th small { display: block; margin-top: var(--space-xs); font: 400 var(--text-sm)/1.4 var(--font-body); color: var(--color-muted); letter-spacing: 0; }
+.plans tbody th { font-weight: 400; color: var(--color-ink-2); width: 40%; }
+.no { color: var(--color-muted); }
+.fill { display: inline-block; padding: 0 var(--space-2xs); border: 1px dashed var(--color-muted); border-radius: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
+
+/* Close: the place again, full bleed */
+.close { position: relative; isolation: isolate; margin-top: var(--section-gap); min-height: 560px; display: grid; align-content: center; justify-items: center; text-align: center; color: var(--color-on-photo); padding: var(--space-3xl) var(--gutter); }
+.close::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--wallpaper); background-size: cover; background-position: var(--wallpaper-pos); }
+.close::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(50% 40% at 50% 50%, color-mix(in oklab, var(--color-scrim) 55%, transparent) 0%, transparent 100%), linear-gradient(180deg, var(--color-paper) 0%, transparent 30%, color-mix(in oklab, var(--color-scrim) 35%, transparent) 100%); }
+.close h2 { max-width: 16ch; text-shadow: 0 2px 30px var(--color-scrim); }
+.close .btn { margin-top: var(--space-xl); }
+
+.foot { border-top: 1px solid var(--color-rule); }
+.foot .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); padding-block: var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
+.foot a { color: var(--color-ink-2); text-decoration: none; }
+.foot a:hover { color: var(--color-ink); text-decoration: underline; }
+.foot .wordmark { font-size: var(--text-lg); color: var(--color-ink); margin-right: 0; }
+.credits { flex-basis: 100%; font-size: var(--text-xs); color: var(--color-muted); }
+.credits a { color: var(--color-muted); text-decoration: underline; }
+
+@media (max-width: 60rem) {
+  .nav a.link { display: none; }
+  .hero { padding-top: 128px; }
+  .window { grid-template-columns: minmax(0, 1fr); height: 520px; padding: var(--space-xs); }
+  .w-side, .palette-f, .toast-f, .place { display: none; }
+  .w-page { padding: 0 var(--space-md); }
+  .split .head, .split .work, .split.flip .head, .split.flip .work { grid-column: 1 / -1; grid-row: auto; }
+  .chapter { grid-template-columns: minmax(0, 1fr); }
+  .chapter::before { display: none; }
+  .hour { padding: 0 0 var(--space-sm); }
+  .stage { padding: var(--space-lg) var(--space-md); min-height: 0; }
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .menu { margin-top: 0; }
+  .places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plans th, .plans td { padding-right: var(--space-sm); }
+}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="wordmark" href="#" aria-label="dockn home">dockn<i aria-hidden="true"></i></a>
+  <a class="link" href="#s-plan">Today</a>
+  <a class="link" href="#s-places">Themes</a>
+  <a class="link" href="#s-plans">Pricing</a>
+  <button class="iconbtn" type="button" data-mode-toggle aria-label="Switch to light mode"><svg class="icon" data-lucide="sun-moon" aria-hidden="true"></svg></button>
+  <a class="btn btn--photo" href="auth.html#login">Log in</a>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="h">
+    <div class="copy container">
+      <h1 id="h">Your whole day, on one page.</h1>
+      <p class="lede">Tasks, journal, notes and whiteboards land on today, as they happen.</p>
+      <div class="actions">
+        <a class="btn" href="auth.html#signup">Start today’s page</a>
+      </div>
+    </div>
+    <p class="place" data-place data-place-lyngen="Lyngen Alps, Norway" data-place-baikal="Lake Baikal, Russia" data-place-brofjorden="Brofjorden, Sweden" data-place-trossachs="The Trossachs, Scotland" data-place-gurudongmar="Gurudongmar Lake, Sikkim" data-place-dusk="Dusk">Lyngen Alps, Norway</p>
+
+    <div class="wrap">
+      <div class="window" data-slot="product-today" data-kind="product" data-alt="The dockn Today page for Monday 21 December, in the Lyngen theme">
+        <div class="w-side" aria-hidden="true">
+          <span class="wm">dockn<i></i></span>
+          <span class="w-nav on"><svg class="icon" data-lucide="sun"></svg>Today</span>
+          <span class="w-nav"><svg class="icon" data-lucide="list-checks"></svg>Tasks</span>
+          <span class="w-nav"><svg class="icon" data-lucide="notebook-pen"></svg>Journal</span>
+          <span class="w-nav"><svg class="icon" data-lucide="file-text"></svg>Notes</span>
+          <span class="w-nav"><svg class="icon" data-lucide="pen-tool"></svg>Whiteboards</span>
+          <span class="w-nav"><svg class="icon" data-lucide="message-square"></svg>Ask</span>
+        </div>
+        <div class="w-sheet" aria-label="Example of a Today page">
+          <div class="w-cover"></div>
+          <div class="w-page">
+            <p class="dn">Monday 21 December</p>
+            <p class="sum">One photo, three tasks, a journal entry and a note so far</p>
+            <div class="row"><span class="t">07:50</span><div class="mini"><img src="wp-clearwater.jpg" width="2560" height="1440" alt=""><p>Walked the long way round the lake.</p></div></div>
+            <div class="row"><span class="t">08:40</span>
+              <ul class="tasks">
+                <li class="task"><span class="box on"></span><span class="done">Pin the Rust image</span><span class="chip backend">backend</span></li>
+                <li class="task"><span class="box"></span>Sketch the landing hero<span class="chip design">design</span></li>
+                <li class="task"><span class="box"></span>Book the boiler service<span class="chip home">home</span></li>
+              </ul>
+            </div>
+            <div class="row"><span class="t">09:05</span><p class="mini">Deploy is green again. Less of a dashboard, more of a page I already started.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="float palette-f" aria-hidden="true">
+        <div class="q"><svg class="icon" data-lucide="search"></svg>dentist<span class="caret"></span><span class="kbd">esc</span></div>
+        <ul>
+          <li class="on"><svg class="icon" data-lucide="square-check"></svg>Book the <mark>dentist</mark><small>Fri 18 Dec</small></li>
+          <li><svg class="icon" data-lucide="notebook-pen"></svg>Moved the <mark>dentist</mark> again<small>Mon 7 Dec</small></li>
+        </ul>
+      </div>
+      <div class="float toast-f" aria-hidden="true"><svg class="icon" data-lucide="check"></svg>Two tasks moved to today<b>Undo</b></div>
+    </div>
+  </section>
+
+  <section class="sec container" id="s-plan" aria-labelledby="s-plan-h">
+    <div class="chapter">
+      <time class="hour" datetime="08:40">08:40</time>
+      <div class="split">
+        <div class="head">
+          <h2 id="s-plan-h">Yesterday asks before today starts.</h2>
+          <p class="lede">Last week’s unfinished tasks wait for an answer.</p>
+        </div>
+        <div class="work stage">
+          <div class="panel">
+            <p class="q">Two left over from last week</p>
+            <ul>
+              <li><span>Write the release notes<small>from Thursday</small></span><button class="btn btn--quiet btn--small" type="button">Bring in</button><button class="go" type="button">Let go</button></li>
+              <li><span>Book the dentist<small>from Friday</small></span><button class="btn btn--quiet btn--small" type="button">Bring in</button><button class="go" type="button">Let go</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec container" aria-labelledby="s-write-h">
+    <div class="chapter">
+      <time class="hour" datetime="11:15">11:15</time>
+      <div>
+        <h2 id="s-write-h">Write, then type a slash.</h2>
+        <p class="lede">Photos, tasks, notes and boards start inside the journal and keep their time.</p>
+        <div class="stage stage--sharp">
+          <div class="editor">
+            <div class="panel">
+              <p>Walked up through the mist before the call. Two things to chase this week.</p>
+              <figure><img src="wp-trossachs.jpg" width="2560" height="1303" alt="Morning mist over fields and trees below a mountain at sunrise" loading="lazy"><figcaption>The Trossachs, 07:12</figcaption></figure>
+              <p><span class="slash">/</span>ta<span class="caret" aria-hidden="true"></span></p>
+            </div>
+            <div class="menu" role="listbox" aria-label="Insert">
+              <p>Insert</p>
+              <ul>
+                <li role="option" aria-selected="true"><svg class="icon" data-lucide="square-check" aria-hidden="true"></svg>Task</li>
+                <li role="option" aria-selected="false"><svg class="icon" data-lucide="file-text" aria-hidden="true"></svg>Note</li>
+                <li role="option" aria-selected="false"><svg class="icon" data-lucide="image" aria-hidden="true"></svg>Photo</li>
+                <li role="option" aria-selected="false"><svg class="icon" data-lucide="pen-tool" aria-hidden="true"></svg>Whiteboard</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec container" aria-labelledby="s-find-h">
+    <div class="chapter">
+      <time class="hour" datetime="14:02">14:02</time>
+      <div class="split flip">
+        <div class="head">
+          <h2 id="s-find-h">Find anything by the day it happened.</h2>
+          <p class="lede">Press <span class="kbd">⌘&nbsp;K</span> anywhere. Search reads tasks, notes and every journal page.</p>
+        </div>
+        <div class="work stage">
+          <div class="find">
+            <div class="q"><svg class="icon" data-lucide="search" aria-hidden="true"></svg>dentist<span class="caret" aria-hidden="true"></span><span class="kbd">esc</span></div>
+            <table>
+              <thead><tr><th scope="col">Result</th><th scope="col" class="r">Day</th></tr></thead>
+              <tbody>
+                <tr class="hit"><td>Book the <mark>dentist</mark></td><td class="r">Friday 18 December</td></tr>
+                <tr><td>Journal: moved the <mark>dentist</mark> again</td><td class="r">Monday 7 December</td></tr>
+                <tr><td>Note: the <mark>dentist</mark> receipt</td><td class="r">Tuesday 24 November</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec container" id="s-places" aria-labelledby="s-places-h">
+    <div class="chapter">
+      <time class="hour" datetime="21:30">21:30</time>
+      <div>
+        <h2 id="s-places-h">Pick a place or a sky.</h2>
+        <p class="lede">Each one sets the backdrop, the cover and the accent, in light and dark. Try one: this page follows.</p>
+        <div class="group-h"><h3>Places</h3><p>Photographs of real landscapes.</p></div>
+        <fieldset class="places"><legend>Places</legend>
+          <div class="tile wp-lyngen"><input type="radio" name="theme" id="p1" value="lyngen"><label for="p1"><span><b>Lyngen</b><small>Norway</small></span><span class="tier">Free</span></label></div>
+          <div class="tile wp-baikal"><input type="radio" name="theme" id="p2" value="baikal"><label for="p2"><span><b>Baikal</b><small>Russia</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-brofjorden"><input type="radio" name="theme" id="p3" value="brofjorden"><label for="p3"><span><b>Brofjorden</b><small>Sweden</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-trossachs"><input type="radio" name="theme" id="p4" value="trossachs"><label for="p4"><span><b>Trossachs</b><small>Scotland</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-gurudongmar"><input type="radio" name="theme" id="p5" value="gurudongmar"><label for="p5"><span><b>Gurudongmar</b><small>Sikkim</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-herbert"><input type="radio" name="theme" id="p6" value="herbert"><label for="p6"><span><b>Herbert Lake</b><small>Canada</small></span><span class="tier">Pro</span></label></div>
+        </fieldset>
+        <div class="group-h"><h3>Skies</h3><p>Gradients made for dockn.</p></div>
+        <fieldset class="places"><legend>Skies</legend>
+          <div class="tile wp-dusk"><input type="radio" name="theme" id="p7" value="dusk"><label for="p7"><span><b>Dusk</b><small>Navy into ember</small></span><span class="tier">Free</span></label></div>
+          <div class="tile wp-dawn"><input type="radio" name="theme" id="p8" value="dawn"><label for="p8"><span><b>Dawn</b><small>Steel blue into peach</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-golden"><input type="radio" name="theme" id="p9" value="golden"><label for="p9"><span><b>Golden hour</b><small>Amber into clay</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-bluehour"><input type="radio" name="theme" id="p10" value="bluehour"><label for="p10"><span><b>Blue hour</b><small>Cobalt, a warm line</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-ember"><input type="radio" name="theme" id="p11" value="ember"><label for="p11"><span><b>Ember</b><small>Coal and a glow</small></span><span class="tier">Pro</span></label></div>
+          <div class="tile wp-fog"><input type="radio" name="theme" id="p12" value="fog"><label for="p12"><span><b>Fog</b><small>Sage and mist</small></span><span class="tier">Pro</span></label></div>
+        </fieldset>
+        <button class="btn btn--quiet modes" type="button" data-mode-toggle><svg class="icon" data-lucide="sun-moon" aria-hidden="true"></svg><span data-mode-label>Light mode</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec container" id="s-plans" aria-labelledby="s-plans-h">
+    <div class="chapter last">
+      <span class="hour" aria-hidden="true"></span>
+      <div>
+        <h2 id="s-plans-h">Free for the day. Pro for the view.</h2>
+        <table class="plans">
+          <thead><tr><th scope="col"><span class="visually-hidden">Included</span></th><th scope="col">Free<small>Everything in dockn</small></th><th scope="col">Pro<small><span class="fill" data-fill="pro-price">Price to be set</span></small></th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Today page, tasks, journal, notes, whiteboards</th><td>Included</td><td>Included</td></tr>
+                        <tr><th scope="row">Light and dark</th><td>Included</td><td>Included</td></tr>
+            <tr><th scope="row">Places and skies</th><td>Lyngen and Dusk</td><td>All twelve</td></tr>
+            <tr><th scope="row">Your own photo as a cover</th><td class="no">Not included</td><td>Included</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="close" aria-labelledby="s-close">
+    <h2 id="s-close">Today’s page is already open.</h2>
+    <a class="btn" href="auth.html#signup">Start today’s page</a>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <a class="wordmark" href="#" aria-label="dockn home">dockn<i aria-hidden="true"></i></a>
+    <a href="auth.html#login">Log in</a>
+    <a href="auth.html#signup">Sign up</a>
+    <p class="credits" data-credits>Photographs from Wikimedia Commons: Lyngen by <a href="https://commons.wikimedia.org/wiki/File:Aurora_borealis_above_Storfjorden_and_the_Lyngen_Alps_in_moonlight,_2012_March.jpg">Ximonic (Simo Räsänen)</a>, CC BY-SA 3.0; Baikal by <a href="https://commons.wikimedia.org/wiki/File:Lake_Baikal_in_winter.jpg">Sergey Pesterev</a>, CC BY-SA 4.0; Brofjorden by <a href="https://commons.wikimedia.org/wiki/File:Sunset_over_the_ice_of_Brofjorden_1.jpg">W.carter</a>, CC BY-SA 4.0; Trossachs and Lake Clearwater by <a href="https://commons.wikimedia.org/wiki/File:Sunset_in_The_Trossachs,_Scotland.jpg">Michal Klajban</a>, CC BY-SA 4.0; Gurudongmar by <a href="https://commons.wikimedia.org/wiki/File:Gurudongmar_Lake_Sikkim,_India_(edit).jpg">Yoghya, edited by UnpetitproleX</a>, CC BY-SA 4.0; Herbert Lake by <a href="https://commons.wikimedia.org/wiki/File:Herbert_Lake_beim_Icefields_Parkway.jpg">Florian Fuchs</a>, CC BY 3.0. Skies rendered for dockn.</p>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today, Monday 21 December · dockn</title>
+<meta name="description" content="The dockn Today page: tasks, journal, notes and boards on one page, in the order they happened.">
+<script>(function(){try{var d=document.documentElement,m=localStorage.getItem('dockn-mode'),t=localStorage.getItem('dockn-theme'),c=localStorage.getItem('dockn-cover');if(m==='system')delete d.dataset.mode;else if(m)d.dataset.mode=m;if(t)d.dataset.theme=t;if(c)d.dataset.cover=c;}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600&family=Onest:wght@300..600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* Hallmark · shape: app screen · genre: atmospheric · theme: custom · idea: "Everything you do today lands on one page, in the order it happened, in a place you chose" · vibe: "calm page, real place behind it"
+ * paper: oklch(16.5% 0.012 255) dark, oklch(97.6% 0.006 255) light · accent: taken from the active theme · display: Funnel Display · body: Onest · outlier: JetBrains Mono for clock times and keys only · nav: sidebar on the blurred theme · imagery: photographs, Wikimedia Commons, and rendered gradient skies · signature: the day page as a sheet over the theme, with its own cover
+ * axes: dark/geometric-sans/chromatic-green · posture: committed, the theme carries the surface · modes: light+dark · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: R, the sheet lets the theme through at 12%; asked for by the user so the page is never flat white, text contrast checked on it */
+/* Hallmark · answered F7 · pills mark small labels laid over photographs (Saved, the cover name, the avatar, the selected tick), where a pill reads as a chip on the image */
+/* Hallmark · waive 29 · one blurred photograph behind the shell, never animated, no glow shadows · the place is the theme the user picks, not decoration */
+@import url("./tokens.css");
+@import url("./base.css");
+
+body { font-weight: var(--weight-body); background: var(--color-paper); }
+.icon { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; }
+.kbd { font: 400 var(--text-2xs)/1 var(--font-outlier); color: var(--color-muted); border: 1px solid var(--color-rule); border-radius: var(--space-2xs); padding: var(--space-3xs) var(--space-2xs); white-space: nowrap; }
+
+/* The theme, blurred, behind everything */
+.app { position: relative; isolation: isolate; display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh; padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; }
+.app::before { content: ""; position: fixed; inset: -60px; z-index: -2; background: var(--wallpaper); background-size: cover; background-position: var(--wallpaper-pos); filter: blur(48px) saturate(1.25); }
+.app::after { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--color-veil); }
+
+/* Buttons: four kinds, all visible on paper and on photographs in both modes */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-md); border-radius: var(--radius-input); border: 1px solid color-mix(in oklab, var(--color-ink) 22%, transparent); background: var(--color-paper); color: var(--color-ink); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; text-decoration: none; box-shadow: 0 1px 2px color-mix(in oklab, var(--color-scrim) 12%, transparent); transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out), filter var(--dur-short) var(--ease-out); }
+.btn:hover { background: var(--color-paper-2); border-color: color-mix(in oklab, var(--color-ink) 40%, transparent); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn--primary { background: var(--color-accent); border-color: color-mix(in oklab, var(--color-accent) 70%, var(--color-ink)); color: var(--color-accent-ink); box-shadow: 0 1px 2px color-mix(in oklab, var(--color-scrim) 25%, transparent), inset 0 1px 0 color-mix(in oklab, var(--color-on-photo) 25%, transparent); }
+.btn--primary:hover { background: var(--color-accent); border-color: color-mix(in oklab, var(--color-accent) 55%, var(--color-ink)); filter: brightness(1.06); }
+.btn--primary .kbd { color: var(--color-accent-ink); border-color: color-mix(in oklab, var(--color-accent-ink) 40%, transparent); }
+.btn--text { border-color: transparent; background: transparent; box-shadow: none; color: var(--color-ink-2); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--color-ink) 25%, transparent); text-underline-offset: 0.25em; }
+.btn--text:hover { background: transparent; border-color: transparent; color: var(--color-ink); text-decoration-color: currentColor; }
+.btn--glass { border: 1px solid color-mix(in oklab, var(--color-on-photo) 30%, transparent); background: color-mix(in oklab, var(--color-scrim) 55%, transparent); backdrop-filter: blur(12px); color: var(--color-on-photo); box-shadow: none; }
+.btn--glass:hover { background: color-mix(in oklab, var(--color-scrim) 72%, transparent); border-color: color-mix(in oklab, var(--color-on-photo) 45%, transparent); }
+.btn--icon { width: 36px; padding: 0; }
+
+/* Sidebar sits on the theme */
+.side { padding: var(--space-md) var(--space-sm); display: flex; flex-direction: column; gap: var(--space-3xs); overflow-y: auto; }
+.wordmark { font: 600 var(--text-xl)/1 var(--font-display); letter-spacing: -0.035em; color: var(--color-ink); text-decoration: none; padding: var(--space-xs) var(--space-xs) var(--space-md); display: inline-flex; align-items: baseline; gap: var(--space-3xs); }
+.wordmark i { width: 7px; height: 7px; border-radius: var(--space-3xs); background: var(--color-accent); display: inline-block; }
+.find { display: flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-xs); margin-bottom: var(--space-sm); border: 1px solid color-mix(in oklab, var(--color-ink) 18%, transparent); border-radius: var(--radius-input); background: color-mix(in oklab, var(--color-paper) 55%, transparent); color: var(--color-ink-2); font-size: var(--text-sm); cursor: pointer; width: 100%; text-align: left; white-space: nowrap; transition: background-color var(--dur-short) var(--ease-out); }
+.find .kbd { margin-left: auto; }
+.find:hover { background: color-mix(in oklab, var(--color-paper) 80%, transparent); }
+.navlink { display: flex; align-items: center; gap: var(--space-sm); min-height: 34px; padding: 0 var(--space-xs); border: 0; border-radius: var(--radius-input); background: transparent; color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); text-decoration: none; text-align: left; width: 100%; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.navlink:hover { background: color-mix(in oklab, var(--color-paper) 50%, transparent); color: var(--color-ink); }
+.navlink[aria-current="page"] { background: color-mix(in oklab, var(--color-paper) 80%, transparent); color: var(--color-ink); font-weight: 500; }
+.navlink[aria-current="page"] .icon { color: var(--color-accent-text); }
+.navlink .count { margin-left: auto; font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.group { margin-top: var(--space-lg); padding: 0 var(--space-xs) var(--space-2xs); font-size: var(--text-xs); color: var(--color-muted); }
+.foot { margin-top: auto; display: grid; gap: var(--space-3xs); }
+.me { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-xs) var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+.avatar { width: 26px; height: 26px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); display: grid; place-items: center; font-size: var(--text-2xs); font-weight: 600; }
+.iconbtn { margin-left: auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-input); border: 0; background: transparent; color: var(--color-ink-2); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.iconbtn:hover { background: color-mix(in oklab, var(--color-paper) 60%, transparent); color: var(--color-ink); }
+.iconbtn:active { transform: translateY(1px); }
+
+/* The sheet: paper with the theme a breath behind it */
+.sheet { min-width: 0; display: flex; flex-direction: column; overflow-y: auto; border-radius: var(--radius-window); background: color-mix(in oklab, var(--color-paper) 88%, transparent); backdrop-filter: blur(30px) saturate(1.2); box-shadow: var(--shadow-float); position: relative; }
+.bar { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-lg); position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-sticky-nav); }
+.bar .spacer { flex: 1; }
+.saved { font-size: var(--text-xs); color: var(--color-on-photo); padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-scrim) 40%, transparent); backdrop-filter: blur(10px); }
+
+/* The cover: clear at the top, fading to a trace of itself, never to flat paper */
+.cover { position: relative; height: 300px; flex-shrink: 0; margin: 0 0 -140px; background: var(--cover); background-size: cover; background-position: var(--cover-pos); -webkit-mask-image: linear-gradient(180deg, var(--mask-full) 0%, var(--mask-full) 42%, var(--mask-45) 70%, var(--mask-16) 90%, transparent 100%); mask-image: linear-gradient(180deg, var(--mask-full) 0%, var(--mask-full) 42%, var(--mask-45) 70%, var(--mask-16) 90%, transparent 100%); }
+.cover figcaption { position: absolute; right: var(--space-lg); top: 64px; font-size: var(--text-xs); color: var(--color-on-photo); padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-scrim) 40%, transparent); backdrop-filter: blur(10px); }
+
+.page { width: 100%; max-width: 860px; margin: 0 auto; padding: 0 var(--space-xl) var(--space-4xl); position: relative; z-index: 1; }
+.dayhead { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: end; margin-bottom: var(--space-xl); }
+.dayhead h1 { grid-column: 2; font: 600 var(--text-3xl)/1.05 var(--font-display); letter-spacing: var(--tracking-display); }
+.summary { grid-column: 2; margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+.week { grid-column: 2; display: flex; gap: var(--space-2xs); margin-top: var(--space-md); }
+.week a { min-width: 44px; padding: var(--space-xs) 0; text-align: center; border-radius: var(--radius-input); color: var(--color-muted); text-decoration: none; font-size: var(--text-xs); line-height: 1.3; transition: background-color var(--dur-short) var(--ease-out); }
+.week a b { display: block; font: 500 var(--text-md)/1.2 var(--font-body); color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.week a:hover { background: color-mix(in oklab, var(--color-paper-3) 70%, transparent); }
+.week a[aria-current="date"] { background: var(--color-accent); }
+.week a[aria-current="date"], .week a[aria-current="date"] b { color: var(--color-accent-ink); }
+
+.entry { display: grid; grid-template-columns: 80px minmax(0, 1fr); position: relative; padding-bottom: var(--space-lg); }
+.entry::before { content: ""; position: absolute; left: 62px; top: var(--space-xs); bottom: 0; width: 1px; background: var(--color-rule); }
+.entry:last-child::before { display: none; }
+.time { font: 400 var(--text-xs)/1.9 var(--font-outlier); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.entry > .body { min-width: 0; }
+.entry h2 { font: 600 var(--text-lg)/1.4 var(--font-body); margin-bottom: var(--space-xs); }
+
+.shot { margin: 0; max-width: 440px; }
+.shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius-card); outline: 1px solid color-mix(in oklab, var(--color-ink) 8%, transparent); outline-offset: -1px; }
+.shot figcaption { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+
+.tasks { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; align-items: center; gap: var(--space-sm); min-height: 42px; border-bottom: 1px solid var(--color-rule); font-size: var(--text-md); }
+.check { appearance: none; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--color-muted); border-radius: 5px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; background: var(--color-paper); transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
+.check:hover { border-color: var(--color-ink-2); }
+.check:checked { background: var(--color-accent); border-color: var(--color-accent); }
+.check:checked::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--color-accent-ink); border-bottom: 2px solid var(--color-accent-ink); transform: translateY(-1px) rotate(-45deg); }
+.task label { flex: 1; min-width: 0; cursor: pointer; }
+.check:checked + label { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-muted); }
+.chip { font-size: var(--text-xs); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--tag) 26%, transparent); color: var(--color-ink); white-space: nowrap; }
+.chip.design { --tag: var(--tag-design); } .chip.backend { --tag: var(--tag-backend); } .chip.home { --tag: var(--tag-home); }
+.due { font-size: var(--text-xs); color: var(--color-accent-text); font-weight: 500; }
+
+.carry { margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: color-mix(in oklab, var(--color-paper-3) 75%, transparent); display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.carry p { font-size: var(--text-sm); color: var(--color-ink-2); flex: 1; min-width: 240px; }
+.carry p b { color: var(--color-ink); font-weight: 500; }
+
+.prose p { font-size: var(--text-md); line-height: 1.7; max-width: 64ch; }
+.prose p + p { margin-top: var(--space-sm); }
+
+.obj { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: color-mix(in oklab, var(--color-paper) 60%, transparent); text-decoration: none; color: var(--color-ink); max-width: 560px; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.obj:hover { background: var(--color-paper); border-color: var(--color-muted); }
+.obj .txt { display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 0; }
+.obj b { font-weight: 500; }
+.obj small { color: var(--color-muted); font-size: var(--text-xs); }
+.obj .snip { font-size: var(--text-sm); color: var(--color-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.thumb { width: 132px; height: 84px; flex-shrink: 0; border-radius: var(--radius-input); background: var(--color-paper-2); display: grid; place-items: center; color: var(--color-ink-2); }
+.thumb svg { width: 120px; height: 72px; }
+.notico { width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--radius-input); background: color-mix(in oklab, var(--tag-read) 24%, transparent); display: grid; place-items: center; }
+
+.now .time { color: var(--color-accent-text); }
+.write { font-size: var(--text-md); line-height: 1.7; color: var(--color-muted); border-left: 2px solid var(--color-accent); padding-left: var(--space-sm); }
+.write .kbd { margin: 0 var(--space-3xs); }
+
+.toast { position: fixed; right: var(--space-xl); bottom: var(--space-xl); z-index: var(--z-toast); display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-sm); box-shadow: var(--shadow-float); animation: rise var(--dur-long) var(--ease-out) both; }
+.toast button { border: 0; background: transparent; color: var(--color-paper); font: 600 var(--text-sm)/1 var(--font-body); min-height: 32px; padding: 0 var(--space-xs); border-radius: var(--space-2xs); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.toast button:hover { background: color-mix(in oklab, var(--color-paper) 14%, transparent); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Settings */
+.settings { width: min(920px, calc(100% - 2 * var(--space-md))); max-height: min(760px, calc(100dvh - 2 * var(--space-lg))); padding: 0; border: 0; border-radius: var(--radius-window); background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-float); overflow: hidden; }
+.settings:focus-visible { outline: 0; }
+.settings::backdrop { background: color-mix(in oklab, var(--color-scrim) 45%, transparent); backdrop-filter: blur(6px); }
+.settings[open] { display: grid; grid-template-columns: 200px minmax(0, 1fr); animation: rise var(--dur-short) var(--ease-out) both; }
+.tabs { padding: var(--space-lg) var(--space-sm); background: var(--color-paper-2); display: flex; flex-direction: column; gap: var(--space-3xs); }
+.tabs h2 { font: 600 var(--text-lg)/1.2 var(--font-display); letter-spacing: -0.02em; padding: 0 var(--space-xs) var(--space-md); }
+.tab { display: flex; align-items: center; gap: var(--space-sm); min-height: 36px; padding: 0 var(--space-xs); border: 0; border-radius: var(--radius-input); background: transparent; color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.tab:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.tab[aria-selected="true"] { background: var(--color-paper); color: var(--color-ink); font-weight: 500; box-shadow: var(--shadow-card); }
+.pane { padding: var(--space-lg) var(--space-xl) var(--space-xl); overflow-y: auto; }
+.panehead { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-lg); }
+.panehead h3 { font: 600 var(--text-xl)/1.2 var(--font-display); letter-spacing: -0.02em; }
+.block + .block { margin-top: var(--space-xl); }
+.block > p.label { font-size: var(--text-sm); font-weight: 500; margin-bottom: var(--space-2xs); }
+.block > p.hint { font-size: var(--text-sm); color: var(--color-ink-2); margin-bottom: var(--space-sm); }
+.seg { display: inline-flex; padding: var(--space-3xs); border-radius: var(--radius-input); background: var(--color-paper-2); border: 1px solid var(--color-rule); }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg label { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 34px; padding: 0 var(--space-md); border-radius: 6px; font-size: var(--text-sm); color: var(--color-ink-2); cursor: pointer; }
+.seg input:checked + label { background: var(--color-paper); color: var(--color-ink); font-weight: 500; box-shadow: 0 1px 2px color-mix(in oklab, var(--color-scrim) 18%, transparent); }
+.seg input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); }
+.sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw label { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-xs); aspect-ratio: 16 / 9; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); overflow: hidden; cursor: pointer; color: var(--color-on-photo); font-size: var(--text-sm); font-weight: 500; outline: 2px solid transparent; outline-offset: 2px; }
+.sw label::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--wp); background-size: cover; background-position: var(--wp-pos); }
+.sw label::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, color-mix(in oklab, var(--color-scrim) 65%, transparent), transparent 60%); }
+.sw input:checked + label { outline-color: var(--color-accent); }
+.sw input:checked + label .on { display: grid; }
+.sw input:focus-visible + label { outline-color: var(--color-focus); }
+.sw .on { display: none; place-items: center; width: 20px; height: 20px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); position: absolute; top: var(--space-xs); right: var(--space-xs); }
+.sw .on .icon { width: 12px; height: 12px; stroke-width: 3; }
+.sw small { font-size: var(--text-2xs); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-on-photo) 20%, transparent); backdrop-filter: blur(6px); font-weight: 500; }
+.match label { background: var(--color-paper-2); color: var(--color-ink); border: 1px dashed var(--color-muted); align-items: center; justify-content: center; text-align: center; }
+.match label::before, .match label::after { display: none; }
+.preview { position: relative; height: 150px; border-radius: var(--radius-card); background: var(--cover); background-size: cover; background-position: var(--cover-pos); margin-bottom: var(--space-sm); display: flex; align-items: flex-end; padding: var(--space-sm); }
+.preview span { font-size: var(--text-xs); color: var(--color-on-photo); padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--color-scrim) 45%, transparent); }
+.row2 { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.preview + .row2 { margin-bottom: var(--space-xl); }
+.note { font-size: var(--text-xs); color: var(--color-muted); }
+.acct { display: grid; gap: var(--space-md); max-width: 460px; }
+.field label { display: block; font-size: var(--text-sm); font-weight: 500; margin-bottom: var(--space-xs); }
+.field input { width: 100%; min-height: 40px; padding: 0 var(--space-sm); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background: var(--color-paper); color: var(--color-ink); font-size: var(--text-md); }
+.field input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+.danger { margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
+.btn--danger { color: var(--color-error); border-color: color-mix(in oklab, var(--color-error) 45%, transparent); }
+
+@media (max-width: 60rem) {
+  .app { grid-template-columns: minmax(0, 1fr); padding: 0; }
+  .side { display: none; }
+  .sheet { border-radius: 0; }
+  .page { padding: 0 var(--space-md) var(--space-3xl); }
+  .dayhead, .entry { grid-template-columns: 56px minmax(0, 1fr); }
+  .entry::before { left: 42px; }
+  .obj { flex-wrap: wrap; }
+  .btn--glass .lbl, .saved { display: none; }
+  .settings[open] { grid-template-columns: minmax(0, 1fr); }
+  .tabs { flex-direction: row; overflow-x: auto; padding: var(--space-sm); }
+  .tabs h2 { display: none; }
+  .swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Workspace">
+    <a class="wordmark" href="landing.html" aria-label="dockn home">dockn<i aria-hidden="true"></i></a>
+    <button class="find" type="button"><svg class="icon" data-lucide="search" aria-hidden="true"></svg>Search or jump to<span class="kbd">⌘&nbsp;K</span></button>
+    <nav aria-label="Sections">
+      <a class="navlink" href="#" aria-current="page"><svg class="icon" data-lucide="sun" aria-hidden="true"></svg>Today</a>
+      <a class="navlink" href="#"><svg class="icon" data-lucide="list-checks" aria-hidden="true"></svg>Tasks<span class="count">12</span></a>
+      <a class="navlink" href="#"><svg class="icon" data-lucide="notebook-pen" aria-hidden="true"></svg>Journal</a>
+      <a class="navlink" href="#"><svg class="icon" data-lucide="file-text" aria-hidden="true"></svg>Notes</a>
+      <a class="navlink" href="#"><svg class="icon" data-lucide="pen-tool" aria-hidden="true"></svg>Whiteboards</a>
+      <a class="navlink" href="#"><svg class="icon" data-lucide="message-square" aria-hidden="true"></svg>Ask</a>
+    </nav>
+    <div class="group">Notebooks</div>
+    <a class="navlink" href="#"><svg class="icon" data-lucide="book" aria-hidden="true"></svg>dockn ideas</a>
+    <a class="navlink" href="#"><svg class="icon" data-lucide="book" aria-hidden="true"></svg>Reading</a>
+    <a class="navlink" href="#"><svg class="icon" data-lucide="book" aria-hidden="true"></svg>Home</a>
+    <div class="foot">
+      <button class="navlink" type="button" data-open-settings="appearance"><svg class="icon" data-lucide="settings" aria-hidden="true"></svg>Settings</button>
+      <div class="me">
+        <span class="avatar" aria-hidden="true">AM</span>Alex Moreno
+        <button class="iconbtn" type="button" data-mode-toggle aria-label="Switch to light mode"><svg class="icon" data-lucide="sun-moon" aria-hidden="true"></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="sheet">
+    <div class="bar">
+      <button class="btn btn--glass btn--icon" type="button" aria-label="Previous day"><svg class="icon" data-lucide="chevron-left" aria-hidden="true"></svg></button>
+      <button class="btn btn--glass btn--icon" type="button" aria-label="Next day"><svg class="icon" data-lucide="chevron-right" aria-hidden="true"></svg></button>
+      <span class="spacer"></span>
+      <span class="saved" role="status">Saved</span>
+      <button class="btn btn--glass" type="button" data-open-settings="cover"><svg class="icon" data-lucide="image" aria-hidden="true"></svg><span class="lbl">Change cover</span></button>
+      <button class="btn btn--primary" type="button"><svg class="icon" data-lucide="plus" aria-hidden="true"></svg>Capture <span class="kbd">C</span></button>
+    </div>
+
+    <figure class="cover" data-kind="product">
+      <figcaption data-cover-name>Lyngen Alps, Norway</figcaption>
+    </figure>
+
+    <article class="page" aria-labelledby="day">
+      <header class="dayhead">
+        <h1 id="day">Monday 21 December</h1>
+        <p class="summary">One photo, three tasks, a journal entry, a note and a board so far.</p>
+        <nav class="week" aria-label="This week">
+          <a href="#" aria-current="date">Mon<b>21</b></a>
+          <a href="#">Tue<b>22</b></a>
+          <a href="#">Wed<b>23</b></a>
+          <a href="#">Thu<b>24</b></a>
+          <a href="#">Fri<b>25</b></a>
+          <a href="#">Sat<b>26</b></a>
+          <a href="#">Sun<b>27</b></a>
+        </nav>
+      </header>
+
+      <section class="entry">
+        <time class="time" datetime="07:50">07:50</time>
+        <div class="body">
+          <figure class="shot" data-kind="product">
+            <img src="wp-clearwater.jpg" width="2560" height="1440" alt="A still lake with snow-capped mountains and bare trees at first light">
+            <figcaption>Walked the long way round the lake.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="entry">
+        <time class="time" datetime="08:40">08:40</time>
+        <div class="body">
+          <h2>Three for today</h2>
+          <ul class="tasks">
+            <li class="task"><input class="check" type="checkbox" id="t1" checked><label for="t1">Pin the Rust image in the Dockerfile</label><span class="chip backend">backend</span></li>
+            <li class="task"><input class="check" type="checkbox" id="t2"><label for="t2">Sketch the landing page hero</label><span class="due">Due today</span><span class="chip design">design</span></li>
+            <li class="task"><input class="check" type="checkbox" id="t3"><label for="t3">Book the boiler service</label><span class="chip home">home</span></li>
+          </ul>
+          <div class="carry">
+            <p><b>Two left over from last week:</b> release notes, book the dentist.</p>
+            <button class="btn" type="button">Bring them in</button>
+            <button class="btn btn--text" type="button">Let them go</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="entry">
+        <time class="time" datetime="09:05">09:05</time>
+        <div class="body prose">
+          <p>Deploy is green again. The builder image had drifted to a Rust release that sqlx 0.7 cannot compile on, so it is pinned now.</p>
+          <p>Next: what should opening this app in the morning feel like? Less of a dashboard, more of a page I already started.</p>
+        </div>
+      </section>
+
+      <section class="entry">
+        <time class="time" datetime="11:15">11:15</time>
+        <div class="body">
+          <a class="obj" href="#">
+            <span class="notico" aria-hidden="true"><svg class="icon" data-lucide="file-text"></svg></span>
+            <span class="txt"><b>Onboarding thoughts</b><span class="snip">First run should open on today, not an empty dashboard. Ask for one task, then show the page filling in.</span><small>New note in dockn ideas</small></span>
+          </a>
+        </div>
+      </section>
+
+      <section class="entry">
+        <time class="time" datetime="14:02">14:02</time>
+        <div class="body">
+          <a class="obj" href="#">
+            <span class="thumb">
+              <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" stroke-width="1.4" aria-label="Diagram of the Today screen flow" role="img">
+                <rect x="4" y="26" width="28" height="18" rx="4"/><rect x="46" y="10" width="28" height="18" rx="4"/><rect x="46" y="44" width="28" height="18" rx="4"/><rect x="88" y="26" width="28" height="18" rx="4"/>
+                <path d="M32 33 L46 20 M32 37 L46 52 M74 19 L88 32 M74 53 L88 38"/>
+                <text x="18" y="38" font-size="7" text-anchor="middle" fill="currentColor" stroke="none">Plan</text><text x="60" y="22" font-size="7" text-anchor="middle" fill="currentColor" stroke="none">Write</text><text x="60" y="56" font-size="7" text-anchor="middle" fill="currentColor" stroke="none">Tasks</text><text x="102" y="38" font-size="7" text-anchor="middle" fill="currentColor" stroke="none">Close</text>
+              </svg>
+            </span>
+            <span class="txt"><b>Today screen flow</b><small>Whiteboard you edited</small></span>
+          </a>
+        </div>
+      </section>
+
+      <section class="entry now">
+        <time class="time" datetime="16:40">16:40</time>
+        <div class="body">
+          <p class="write">Keep writing, or type <span class="kbd">/</span> for a task, note, board or photo.</p>
+        </div>
+      </section>
+    </article>
+  </main>
+</div>
+
+<div class="toast" role="status"><svg class="icon" data-lucide="check" aria-hidden="true"></svg>Two tasks moved to today<button type="button">Undo</button></div>
+
+<dialog class="settings" id="settings" aria-labelledby="settings-h">
+  <div class="tabs" role="tablist" aria-orientation="vertical">
+    <h2 id="settings-h">Settings</h2>
+    <button class="tab" type="button" role="tab" data-tab="appearance" aria-selected="true"><svg class="icon" data-lucide="palette" aria-hidden="true"></svg>Appearance</button>
+    <button class="tab" type="button" role="tab" data-tab="cover" aria-selected="false"><svg class="icon" data-lucide="image" aria-hidden="true"></svg>Cover</button>
+    <button class="tab" type="button" role="tab" data-tab="account" aria-selected="false"><svg class="icon" data-lucide="user-round" aria-hidden="true"></svg>Account</button>
+  </div>
+
+  <section class="pane" data-pane="appearance" role="tabpanel">
+    <div class="panehead"><h3>Appearance</h3><button class="btn btn--icon" type="button" data-close-settings aria-label="Close settings"><svg class="icon" data-lucide="x" aria-hidden="true"></svg></button></div>
+    <div class="block">
+      <p class="label">Mode</p>
+      <p class="hint">Your theme and cover stay the same in light and dark.</p>
+      <fieldset class="seg" style="border:0;margin:0"><legend class="visually-hidden">Mode</legend>
+        <input type="radio" name="mode" id="m-light" value="light"><label for="m-light"><svg class="icon" data-lucide="sun" aria-hidden="true"></svg>Light</label>
+        <input type="radio" name="mode" id="m-dark" value="dark"><label for="m-dark"><svg class="icon" data-lucide="moon" aria-hidden="true"></svg>Dark</label>
+        <input type="radio" name="mode" id="m-system" value="system"><label for="m-system"><svg class="icon" data-lucide="monitor" aria-hidden="true"></svg>System</label>
+      </fieldset>
+    </div>
+    <div class="block">
+      <p class="label">Places</p>
+      <p class="hint">A photograph behind the app, and the accent taken from it.</p>
+      <fieldset class="swatches" style="border:0;margin:0;padding:0"><legend class="visually-hidden">Places</legend>
+        <div class="sw wp-lyngen"><input type="radio" name="theme" id="th-lyngen" value="lyngen"><label for="th-lyngen">Lyngen<small>Free</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-baikal"><input type="radio" name="theme" id="th-baikal" value="baikal"><label for="th-baikal">Baikal<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-brofjorden"><input type="radio" name="theme" id="th-brofjorden" value="brofjorden"><label for="th-brofjorden">Brofjorden<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-trossachs"><input type="radio" name="theme" id="th-trossachs" value="trossachs"><label for="th-trossachs">Trossachs<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-gurudongmar"><input type="radio" name="theme" id="th-gurudongmar" value="gurudongmar"><label for="th-gurudongmar">Gurudongmar<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-herbert"><input type="radio" name="theme" id="th-herbert" value="herbert"><label for="th-herbert">Herbert Lake<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+      </fieldset>
+    </div>
+    <div class="block">
+      <p class="label">Skies</p>
+      <p class="hint">Gradients made for dockn, grained so they never band.</p>
+      <fieldset class="swatches" style="border:0;margin:0;padding:0"><legend class="visually-hidden">Skies</legend>
+        <div class="sw wp-dusk"><input type="radio" name="theme" id="th-dusk" value="dusk"><label for="th-dusk">Dusk<small>Free</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-dawn"><input type="radio" name="theme" id="th-dawn" value="dawn"><label for="th-dawn">Dawn<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-golden"><input type="radio" name="theme" id="th-golden" value="golden"><label for="th-golden">Golden hour<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-bluehour"><input type="radio" name="theme" id="th-bluehour" value="bluehour"><label for="th-bluehour">Blue hour<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-ember"><input type="radio" name="theme" id="th-ember" value="ember"><label for="th-ember">Ember<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-fog"><input type="radio" name="theme" id="th-fog" value="fog"><label for="th-fog">Fog<small>Pro</small><span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="cover" role="tabpanel" hidden>
+    <div class="panehead"><h3>Cover</h3><button class="btn btn--icon" type="button" data-close-settings aria-label="Close settings"><svg class="icon" data-lucide="x" aria-hidden="true"></svg></button></div>
+    <div class="preview"><span data-cover-name>Lyngen Alps, Norway</span></div>
+    <div class="row2"><button class="btn" type="button" aria-disabled="true"><svg class="icon" data-lucide="upload" aria-hidden="true"></svg>Upload a photo</button><span class="note">Your own photos come with Pro.</span></div>
+    <div class="block">
+      <p class="label">Pick a cover</p>
+      <p class="hint">The cover sits at the top of every day. It can differ from your theme.</p>
+      <fieldset class="swatches" style="border:0;margin:0;padding:0"><legend class="visually-hidden">Cover</legend>
+        <div class="sw match"><input type="radio" name="cover" id="cv-match" value="match"><label for="cv-match">Match the theme<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-lyngen"><input type="radio" name="cover" id="cv-lyngen" value="lyngen"><label for="cv-lyngen">Lyngen<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-baikal"><input type="radio" name="cover" id="cv-baikal" value="baikal"><label for="cv-baikal">Baikal<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-brofjorden"><input type="radio" name="cover" id="cv-brofjorden" value="brofjorden"><label for="cv-brofjorden">Brofjorden<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-herbert"><input type="radio" name="cover" id="cv-herbert" value="herbert"><label for="cv-herbert">Herbert Lake<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-dusk"><input type="radio" name="cover" id="cv-dusk" value="dusk"><label for="cv-dusk">Dusk<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-dawn"><input type="radio" name="cover" id="cv-dawn" value="dawn"><label for="cv-dawn">Dawn<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-golden"><input type="radio" name="cover" id="cv-golden" value="golden"><label for="cv-golden">Golden hour<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+        <div class="sw wp-ember"><input type="radio" name="cover" id="cv-ember" value="ember"><label for="cv-ember">Ember<span class="on"><svg class="icon" data-lucide="check" aria-hidden="true"></svg></span></label></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="account" role="tabpanel" hidden>
+    <div class="panehead"><h3>Account</h3><button class="btn btn--icon" type="button" data-close-settings aria-label="Close settings"><svg class="icon" data-lucide="x" aria-hidden="true"></svg></button></div>
+    <form class="acct" action="/api/auth/profile" method="post" novalidate>
+      <div class="field"><label for="ac-first">First name</label><input id="ac-first" name="first_name" autocomplete="given-name" value="Alex"></div>
+      <div class="field"><label for="ac-last">Last name</label><input id="ac-last" name="last_name" autocomplete="family-name" value="Moreno"></div>
+      <div class="field"><label for="ac-email">Email</label><input id="ac-email" name="email" type="email" autocomplete="email" value="alex@example.com"></div>
+      <div class="row2"><button class="btn btn--primary" type="submit">Save changes</button><button class="btn" type="button">Change password</button></div>
+    </form>
+    <div class="danger"><button class="btn btn--danger" type="button">Delete account</button></div>
+  </section>
+</dialog>
+
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
