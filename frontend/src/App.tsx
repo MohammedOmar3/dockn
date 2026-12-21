@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
+import { ThemeProvider } from '@/themes/ThemeProvider'
 import { AuthGuard, GuestGuard } from '@/components/layout/AuthGuard'
 import { AppLayout } from '@/components/layout/AppLayout'
 import Login from '@/pages/auth/Login'
@@ -127,9 +128,11 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
+          <ThemeProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </ThemeProvider>
         </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>

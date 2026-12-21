@@ -10,6 +10,7 @@ pub mod whiteboard_folders;
 pub mod capture;
 pub mod activity;
 pub mod search;
+pub mod preferences;
 
 use std::sync::Arc;
 use axum::Router;
@@ -29,4 +30,5 @@ pub fn router() -> Router<Arc<AppState>> {
         .nest("/api/capture", capture::router())
         .nest("/api/activity", activity::router())
         .nest("/api/search", search::router())
+        .nest("/api/preferences", preferences::router())
 }

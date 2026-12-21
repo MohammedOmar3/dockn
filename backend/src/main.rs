@@ -5,6 +5,7 @@ mod middleware;
 mod models;
 mod routes;
 mod services;
+mod themes;
 
 use axum::Router;
 use std::sync::Arc;

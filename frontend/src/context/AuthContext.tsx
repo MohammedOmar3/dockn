@@ -22,6 +22,7 @@ interface AuthContextValue {
   }) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
+  updateUser: (user: User) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -76,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         refresh,
+        updateUser: setUser,
       }}
     >
       {children}

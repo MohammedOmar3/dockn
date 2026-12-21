@@ -1,106 +1,97 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
-import clsx from 'clsx'
+import { AlertCircle, Check, Info, X } from 'lucide-react'
 
-type ToastType = 'success' | 'error' | 'info' | 'warning'
+type ToastKind = 'success' | 'error' | 'info'
 
-interface Toast {
-  id: string
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
+interface ToastItem {
+  id: number
   message: string
-  type: ToastType
+  kind: ToastKind
+  action?: ToastAction
 }
 
-interface ToastContextValue {
-  toast: (message: string, type?: ToastType) => void
-  success: (message: string) => void
+interface ToastApi {
+  show: (opts: { message: string; kind?: ToastKind; action?: ToastAction }) => void
+  success: (message: string, action?: ToastAction) => void
   error: (message: string) => void
-  info: (message: string) => void
-  warning: (message: string) => void
+  info: (message: string, action?: ToastAction) => void
 }
 
-const ToastContext = createContext<ToastContextValue | null>(null)
+const ToastContext = createContext<ToastApi | null>(null)
+const LIFETIME_MS = 5000
+let nextId = 1
 
-const COLORS: Record<ToastType, string> = {
-  success:
-    'bg-green-50 border-green-300 text-green-800',
-  error:
-    'bg-red-50 border-red-300 text-red-800',
-  info:
-    'bg-blue-50 border-blue-300 text-blue-800',
-  warning:
-    'bg-yellow-50 border-yellow-300 text-yellow-800',
+function ToastView({ item, onClose }: { item: ToastItem; onClose: (id: number) => void }) {
+  const timer = useRef<number>()
+  const start = useCallback(() => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => onClose(item.id), LIFETIME_MS)
+  }, [item.id, onClose])
+  const stop = useCallback(() => window.clearTimeout(timer.current), [])
+  useEffect(() => {
+    start()
+    return stop
+  }, [start, stop])
+
+  const Icon = item.kind === 'error' ? AlertCircle : item.kind === 'info' ? Info : Check
+  return (
+    <div
+      role={item.kind === 'error' ? 'alert' : 'status'}
+      onMouseEnter={stop}
+      onMouseLeave={start}
+      onFocus={stop}
+      onBlur={start}
+      className="pointer-events-auto flex items-center gap-4 rounded-card bg-ink py-3 pl-4 pr-2 text-sm text-paper shadow-float animate-slide-up"
+    >
+      <Icon className={item.kind === 'error' ? 'h-4 w-4 shrink-0 text-error' : 'h-4 w-4 shrink-0'} aria-hidden="true" />
+      <span className="min-w-0 flex-1">{item.message}</span>
+      {item.action && (
+        <button
+          type="button"
+          className="min-h-8 rounded px-2 font-semibold underline underline-offset-4 hover:bg-paper/15"
+          onClick={() => {
+            item.action?.onClick()
+            onClose(item.id)
+          }}
+        >
+          {item.action.label}
+        </button>
+      )}
+      <button type="button" aria-label="Dismiss" className="grid h-8 w-8 place-items-center rounded opacity-70 hover:opacity-100" onClick={() => onClose(item.id)}>
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  )
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
-
-  const dismiss = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id))
-    const timer = timers.current.get(id)
-    if (timer) {
-      clearTimeout(timer)
-      timers.current.delete(id)
-    }
+  const [items, setItems] = useState<ToastItem[]>([])
+  const close = useCallback((id: number) => setItems((all) => all.filter((t) => t.id !== id)), [])
+  const show = useCallback<ToastApi['show']>(({ message, kind = 'success', action }) => {
+    setItems((all) => [...all.slice(-3), { id: nextId++, message, kind, action }])
   }, [])
-
-  const toast = useCallback(
-    (message: string, type: ToastType = 'info') => {
-      const id = crypto.randomUUID()
-      setToasts((prev) => [...prev, { id, message, type }])
-      timers.current.set(
-        id,
-        setTimeout(() => dismiss(id), 4000),
-      )
-    },
-    [dismiss],
+  const api = useMemo<ToastApi>(
+    () => ({
+      show,
+      success: (message, action) => show({ message, kind: 'success', action }),
+      error: (message) => show({ message, kind: 'error' }),
+      info: (message, action) => show({ message, kind: 'info', action }),
+    }),
+    [show],
   )
-
-  useEffect(
-    () => () => {
-      timers.current.forEach(clearTimeout)
-    },
-    [],
-  )
-
-  const value: ToastContextValue = {
-    toast,
-    success: (m) => toast(m, 'success'),
-    error: (m) => toast(m, 'error'),
-    info: (m) => toast(m, 'info'),
-    warning: (m) => toast(m, 'warning'),
-  }
-
   return (
-    <ToastContext.Provider value={value}>
+    <ToastContext.Provider value={api}>
       {children}
       {createPortal(
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-80">
-          {toasts.map((t) => (
-            <div
-              key={t.id}
-              className={clsx(
-                'flex items-start gap-3 px-4 py-3 rounded-lg border shadow-md text-sm animate-slide-up',
-                COLORS[t.type],
-              )}
-            >
-              <span className="flex-1">{t.message}</span>
-              <button
-                onClick={() => dismiss(t.id)}
-                className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
-              >
-                <X size={14} />
-              </button>
-            </div>
+        <div className="pointer-events-none fixed bottom-6 right-6 z-[500] flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2">
+          {items.map((t) => (
+            <ToastView key={t.id} item={t} onClose={close} />
           ))}
         </div>,
         document.body,
@@ -109,7 +100,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useToast(): ToastContextValue {
+export function useToast(): ToastApi {
   const ctx = useContext(ToastContext)
   if (!ctx) throw new Error('useToast must be used inside ToastProvider')
   return ctx

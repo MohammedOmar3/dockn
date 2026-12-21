@@ -6,6 +6,16 @@ export interface User {
   last_name: string
   email: string
   created_at: string
+  theme: string
+  mode: 'light' | 'dark' | 'system'
+  cover: string | null
+  is_pro: boolean
+}
+
+export interface PreferencesDto {
+  theme?: string
+  mode?: 'light' | 'dark' | 'system'
+  cover?: string | null
 }
 
 // ── Tasks ─────────────────────────────────────────────────────────────────────

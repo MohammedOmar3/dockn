@@ -112,6 +112,15 @@ export const authApi = {
 
 // ── Tasks ────────────────────────────────────────────────────────────────────
 
+export const preferencesApi = {
+  update: (body: import('@/types').PreferencesDto) =>
+    request<import('@/types').User>('/api/preferences', { method: 'PUT', body: JSON.stringify(body) }),
+}
+
+export const uploadsApi = {
+  url: (id: string, size: 'full' | 'thumb' = 'full') => `${API_BASE}/api/uploads/${id}?size=${size}`,
+}
+
 export const tasksApi = {
   list: () => request<import('@/types').Task[]>('/api/tasks'),
   get: (id: string) => request<import('@/types').Task>(`/api/tasks/${id}`),
