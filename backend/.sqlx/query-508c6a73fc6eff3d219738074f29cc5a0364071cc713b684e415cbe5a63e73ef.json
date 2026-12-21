@@ -42,6 +42,26 @@
         "ordinal": 7,
         "name": "updated_at",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "theme",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "mode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "cover",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "is_pro",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -60,6 +80,10 @@
       false,
       false,
       false,
+      false,
+      false,
+      false,
+      true,
       false
     ]
   },

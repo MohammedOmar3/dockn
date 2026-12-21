@@ -13,6 +13,10 @@ pub struct User {
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub theme: String,
+    pub mode: String,
+    pub cover: Option<String>,
+    pub is_pro: bool,
 }
 
 /// Safe user response that never includes password_hash
@@ -23,6 +27,10 @@ pub struct UserResponse {
     pub last_name: String,
     pub email: String,
     pub created_at: DateTime<Utc>,
+    pub theme: String,
+    pub mode: String,
+    pub cover: Option<String>,
+    pub is_pro: bool,
 }
 
 impl From<User> for UserResponse {
@@ -33,6 +41,10 @@ impl From<User> for UserResponse {
             last_name: u.last_name,
             email: u.email,
             created_at: u.created_at,
+            theme: u.theme,
+            mode: u.mode,
+            cover: u.cover,
+            is_pro: u.is_pro,
         }
     }
 }
