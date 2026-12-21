@@ -161,7 +161,7 @@ npx tsc --noEmit
 1. Push to GitHub
 2. New Project → Deploy from GitHub repo
 3. Add a **PostgreSQL** service — `DATABASE_URL` is injected automatically
-4. Set variables: `JWT_SECRET`, `REFRESH_TOKEN_SECRET`, `FRONTEND_URL`, `RUST_LOG=info`
+4. Set variables: `JWT_SECRET`, `REFRESH_TOKEN_SECRET`, `FRONTEND_URL`, `RUST_LOG=info`, and for photos a Railway bucket's `BUCKET_ENDPOINT`, `BUCKET_NAME`, `BUCKET_REGION`, `BUCKET_ACCESS_KEY_ID`, `BUCKET_SECRET_ACCESS_KEY` (optional `BUCKET_URL_STYLE=path`). Without them, photos go to a local `UPLOAD_DIR` (default `./uploads`).
 5. Railway uses `railway.toml` + `backend/Dockerfile` automatically
 
 ### Vercel (frontend)
