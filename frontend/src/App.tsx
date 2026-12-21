@@ -1,124 +1,59 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
 import { ThemeProvider } from '@/themes/ThemeProvider'
 import { AuthGuard, GuestGuard } from '@/components/layout/AuthGuard'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary'
+import Landing from '@/pages/Landing'
 import Login from '@/pages/auth/Login'
 import Register from '@/pages/auth/Register'
-import Dashboard from '@/pages/Dashboard'
+import Journal from '@/pages/Journal'
 import Notes from '@/pages/Notes'
 import Tasks from '@/pages/Tasks'
-import Logs from '@/pages/Logs'
 import Whiteboards from '@/pages/Whiteboards'
-import Settings from '@/pages/Settings'
 import Chat from '@/pages/Chat'
+import NotFound from '@/pages/NotFound'
+import { DayPage } from '@/features/day/DayPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      retry: 1,
-    },
+    queries: { staleTime: 60_000, retry: 1 },
   },
 })
+
+const page = (el: ReactNode) => <RouteErrorBoundary>{el}</RouteErrorBoundary>
 
 function AppRoutes() {
   return (
     <Routes>
-      {/* Guest-only */}
-      <Route
-        path="/login"
-        element={
-          <GuestGuard>
-            <Login />
-          </GuestGuard>
-        }
-      />
-      <Route
-        path="/register"
-        element={
-          <GuestGuard>
-            <Register />
-          </GuestGuard>
-        }
-      />
-
-      {/* Protected */}
-      <Route
-        path="/"
-        element={
-          <AuthGuard>
-            <AppLayout>
-              <Dashboard />
-            </AppLayout>
-          </AuthGuard>
-        }
-      />
-      <Route
-        path="/notes"
-        element={
-          <AuthGuard>
-            <AppLayout>
-              <Notes />
-            </AppLayout>
-          </AuthGuard>
-        }
-      />
-      <Route
-        path="/tasks"
-        element={
-          <AuthGuard>
-            <AppLayout>
-              <Tasks />
-            </AppLayout>
-          </AuthGuard>
-        }
-      />
-      <Route
-        path="/logs"
-        element={
-          <AuthGuard>
-            <AppLayout>
-              <Logs />
-            </AppLayout>
-          </AuthGuard>
-        }
-      />
-      <Route
-        path="/whiteboards"
-        element={
-          <AuthGuard>
-            <AppLayout>
-              <Whiteboards />
-            </AppLayout>
-          </AuthGuard>
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <AuthGuard>
-            <AppLayout>
-              <Settings />
-            </AppLayout>
-          </AuthGuard>
-        }
-      />
+      <Route path="/" element={<GuestGuard>{page(<Landing />)}</GuestGuard>} />
+      <Route path="/login" element={<GuestGuard>{page(<Login />)}</GuestGuard>} />
+      <Route path="/register" element={<GuestGuard>{page(<Register />)}</GuestGuard>} />
 
       <Route
-        path="/chat"
         element={
           <AuthGuard>
             <AppLayout>
-              <Chat />
+              <Outlet />
             </AppLayout>
           </AuthGuard>
         }
-      />
+      >
+        <Route path="/today" element={page(<DayPage />)} />
+        <Route path="/day/:date" element={page(<DayPage />)} />
+        <Route path="/journal" element={page(<Journal />)} />
+        <Route path="/tasks" element={page(<Tasks />)} />
+        <Route path="/notes" element={page(<Notes />)} />
+        <Route path="/whiteboards" element={page(<Whiteboards />)} />
+        <Route path="/chat" element={page(<Chat />)} />
+      </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/logs" element={<Navigate to="/journal" replace />} />
+      <Route path="/settings" element={<Navigate to="/today?settings=account" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

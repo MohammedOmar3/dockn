@@ -33,7 +33,7 @@ export function GuestGuard({ children }: { children: ReactNode }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/today" replace />
   }
 
   return <>{children}</>

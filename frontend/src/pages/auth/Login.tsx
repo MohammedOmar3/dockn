@@ -1,91 +1,81 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AlertCircle } from 'lucide-react'
+import { ApiError } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
-import { useToast } from '@/components/ui/Toast'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { apiErrorMessage } from '@/lib/errors'
+import { AuthLayout } from './AuthLayout'
+
+const weekday = () => new Date().toLocaleDateString('en-GB', { weekday: 'long' })
+const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
 export default function Login() {
   const { login } = useAuth()
-  const { error } = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as { from?: Location })?.from?.pathname ?? '/'
-
+  const from = (location.state as { from?: Location } | null)?.from?.pathname ?? '/today'
+  const emailRef = useRef<HTMLInputElement>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
+  const [busy, setBusy] = useState(false)
+  const [alert, setAlert] = useState<string | null>(null)
 
-  const validate = () => {
-    const e: typeof errors = {}
-    if (!email.trim()) e.email = 'Email is required'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = 'Invalid email'
-    if (!password) e.password = 'Password is required'
-    setErrors(e)
-    return Object.keys(e).length === 0
-  }
-
-  const handleSubmit = async (evt: FormEvent) => {
-    evt.preventDefault()
-    if (!validate()) return
-    setLoading(true)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!email.trim() || !password) {
+      setAlert('Enter your email and password.')
+      emailRef.current?.focus()
+      return
+    }
+    setBusy(true)
+    setAlert(null)
     try {
-      await login(email, password)
+      await login(email.trim(), password)
       navigate(from, { replace: true })
-    } catch {
-      error('Invalid email or password')
+    } catch (err) {
+      setAlert(err instanceof ApiError && err.status === 401 ? 'That email and password don’t match an account. Check both and try again.' : apiErrorMessage(err))
+      emailRef.current?.focus()
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-8">
-          <div className="h-10 w-10 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-lg">
-            D
+    <AuthLayout
+      switcher={<>New here? <Link to="/register">Create an account</Link></>}
+      preview={
+        <>
+          <p className="dn">{today()}</p>
+          <p className="sum">Pick up where you left off</p>
+          <ul>
+            <li className="now"><time>now</time><span>Your page is waiting</span></li>
+          </ul>
+        </>
+      }
+    >
+      <form className="form" onSubmit={submit} noValidate>
+        <h1>Your {weekday()} is waiting.</h1>
+        <p className="lede">Log in to open today’s page.</p>
+        {alert && (
+          <div className="alert" role="alert">
+            <AlertCircle className="icon" aria-hidden="true" />
+            <span>{alert}</span>
+          </div>
+        )}
+        <div className="fields">
+          <div className="field">
+            <label htmlFor="li-email">Email</label>
+            <input ref={emailRef} id="li-email" name="email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="li-pass">Password</label>
+            <input id="li-pass" name="password" type="password" autoComplete="current-password" aria-invalid={alert ? true : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
         </div>
-        <h1 className="text-2xl font-bold text-center text-gray-900 mb-2">
-          Welcome back
-        </h1>
-        <p className="text-sm text-center text-gray-500 mb-8">
-          Sign in to your dockn account
-        </p>
-
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <Input
-            label="Email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={errors.email}
-            placeholder="you@example.com"
-          />
-          <Input
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            error={errors.password}
-            placeholder="••••••••"
-          />
-          <Button type="submit" loading={loading} className="w-full mt-2">
-            Sign in
-          </Button>
-        </form>
-
-        <p className="text-sm text-center text-gray-500 mt-6">
-          Don't have an account?{' '}
-          <Link to="/register" className="text-brand-600 hover:underline font-medium">
-            Sign up
-          </Link>
-        </p>
-      </div>
-    </div>
+        <button className="btn" type="submit" disabled={busy} aria-busy={busy || undefined}>
+          {busy ? 'Logging in…' : 'Log in'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
