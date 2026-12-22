@@ -9,14 +9,13 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use validator::Validate;
 
 use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
     models::tag::Tag,
     models::task::{CreateTaskDto, Task, TaskPriority, TaskStatus, UpdateTaskDto},
-    services::activity_service,
+    services::{activity_service, items},
     AppState,
 };
 
@@ -155,49 +154,9 @@ async fn create_task(
     auth: AuthUser,
     Json(body): Json<CreateTaskDto>,
 ) -> AppResult<(StatusCode, Json<TaskWithTags>)> {
-    body.validate()
-        .map_err(|e| AppError::BadRequest(e.to_string()))?;
-
-    let description = body
-        .description
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned);
-
-    let task = sqlx::query_as!(
-        Task,
-        r#"
-        INSERT INTO tasks (user_id, title, description, status, priority, due_date)
-        VALUES ($1, $2, $3,
-            COALESCE($4, 'todo'::task_status),
-            COALESCE($5, 'medium'::task_priority),
-            $6)
-        RETURNING id, user_id, title, description,
-                  status AS "status: TaskStatus",
-                  priority AS "priority: TaskPriority",
-                  due_date, created_at, updated_at
-        "#,
-        auth.user_id,
-        body.title.trim(),
-        description,
-        body.status as Option<TaskStatus>,
-        body.priority as Option<TaskPriority>,
-        body.due_date
-    )
-    .fetch_one(&state.pool)
-    .await?;
-
-    let _ = activity_service::write_activity(
-        &state.pool,
-        auth.user_id,
-        "task_created",
-        Some(task.id),
-        "task",
-        &format!("Created task: {}", task.title),
-    )
-    .await;
-
+    let mut tx = state.pool.begin().await?;
+    let task = items::create_task(&mut tx, auth.user_id, body).await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(TaskWithTags { task, tags: vec![] })))
 }
 
@@ -207,56 +166,9 @@ async fn update_task(
     Path(id): Path<Uuid>,
     Json(body): Json<UpdateTaskDto>,
 ) -> AppResult<Json<TaskWithTags>> {
-    body.validate()
-        .map_err(|e| AppError::BadRequest(e.to_string()))?;
-
-    let due_date = if body.clear_due_date == Some(true) {
-        None
-    } else {
-        body.due_date
-    };
-
-    let task = sqlx::query_as!(
-        Task,
-        r#"
-        UPDATE tasks
-        SET
-            title       = COALESCE($1, title),
-            description = COALESCE($2, description),
-            status      = COALESCE($3, status),
-            priority    = COALESCE($4, priority),
-            due_date    = CASE WHEN $5 = TRUE THEN NULL
-                               WHEN $6::DATE IS NOT NULL THEN $6::DATE
-                               ELSE due_date END
-        WHERE id = $7 AND user_id = $8
-        RETURNING id, user_id, title, description,
-                  status AS "status: TaskStatus",
-                  priority AS "priority: TaskPriority",
-                  due_date, created_at, updated_at
-        "#,
-        body.title,
-        body.description,
-        body.status as Option<TaskStatus>,
-        body.priority as Option<TaskPriority>,
-        body.clear_due_date,
-        due_date,
-        id,
-        auth.user_id
-    )
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or(AppError::NotFound)?;
-
-    let _ = activity_service::write_activity(
-        &state.pool,
-        auth.user_id,
-        "task_updated",
-        Some(task.id),
-        "task",
-        &format!("Updated task: {}", task.title),
-    )
-    .await;
-
+    let mut tx = state.pool.begin().await?;
+    let task = items::update_task(&mut tx, auth.user_id, id, body).await?;
+    tx.commit().await?;
     let tags = load_tags(&state.pool, task.id).await?;
     Ok(Json(TaskWithTags { task, tags }))
 }

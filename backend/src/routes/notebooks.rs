@@ -13,6 +13,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
     models::notebook::{CreateNotebookDto, Notebook, UpdateNotebookDto},
+    services::items,
     AppState,
 };
 
@@ -60,32 +61,9 @@ async fn create_notebook(
     auth: AuthUser,
     Json(body): Json<CreateNotebookDto>,
 ) -> AppResult<(StatusCode, Json<Notebook>)> {
-    body.validate()
-        .map_err(|e| AppError::BadRequest(e.to_string()))?;
-
-    let max_order = sqlx::query_scalar!(
-        "SELECT COALESCE(MAX(display_order), -1) FROM notebooks WHERE user_id = $1",
-        auth.user_id
-    )
-    .fetch_one(&state.pool)
-    .await?
-    .unwrap_or(-1);
-
-    let notebook = sqlx::query_as!(
-        Notebook,
-        r#"
-        INSERT INTO notebooks (user_id, name, color, display_order, is_inbox)
-        VALUES ($1, $2, $3, $4, FALSE)
-        RETURNING *
-        "#,
-        auth.user_id,
-        body.name.trim(),
-        body.color.unwrap_or_else(|| "#6366f1".to_string()),
-        max_order + 1
-    )
-    .fetch_one(&state.pool)
-    .await?;
-
+    let mut tx = state.pool.begin().await?;
+    let notebook = items::create_notebook(&mut tx, auth.user_id, body).await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(notebook)))
 }
 

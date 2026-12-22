@@ -1,9 +1,9 @@
 use crate::error::AppResult;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
-pub async fn write_activity(
-    pool: &PgPool,
+pub async fn write_activity<'e>(
+    db: impl PgExecutor<'e>,
     user_id: Uuid,
     activity_type: &str,
     entity_id: Option<Uuid>,
@@ -21,7 +21,7 @@ pub async fn write_activity(
         entity_type,
         description
     )
-    .execute(pool)
+    .execute(db)
     .await?;
     Ok(())
 }

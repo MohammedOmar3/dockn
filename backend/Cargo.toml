@@ -64,6 +64,7 @@ utoipa-swagger-ui = { version = "7", features = ["axum"] }
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+pulldown-cmark = { version = "0.13.6", default-features = false }
 
 [profile.release]
 opt-level = 3

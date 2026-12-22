@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (first_name, last_name, email, password_hash) VALUES ('T', 'U', 't@example.com', 'x') RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d7b3ace6a0a181543174837658d5c4c32b0f6b316bf0252155a0cddf81345f56"
+}

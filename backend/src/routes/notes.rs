@@ -14,7 +14,7 @@ use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
     models::note::{CreateNoteDto, Note, UpdateNoteDto},
-    services::activity_service,
+    services::{activity_service, items},
     AppState,
 };
 
@@ -94,57 +94,9 @@ async fn create_note(
     auth: AuthUser,
     Json(body): Json<CreateNoteDto>,
 ) -> AppResult<(StatusCode, Json<Note>)> {
-    body.validate()
-        .map_err(|e| AppError::BadRequest(e.to_string()))?;
-
-    // Verify notebook belongs to user
-    let nb_exists = sqlx::query_scalar!(
-        "SELECT COUNT(*) FROM notebooks WHERE id = $1 AND user_id = $2",
-        body.notebook_id,
-        auth.user_id
-    )
-    .fetch_one(&state.pool)
-    .await?
-    .unwrap_or(0);
-
-    if nb_exists == 0 {
-        return Err(AppError::NotFound);
-    }
-
-    let max_order = sqlx::query_scalar!(
-        "SELECT COALESCE(MAX(display_order), -1) FROM notes WHERE notebook_id = $1",
-        body.notebook_id
-    )
-    .fetch_one(&state.pool)
-    .await?
-    .unwrap_or(-1);
-
-    let note = sqlx::query_as!(
-        Note,
-        r#"
-        INSERT INTO notes (user_id, notebook_id, title, content, display_order)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING *
-        "#,
-        auth.user_id,
-        body.notebook_id,
-        body.title.unwrap_or_else(|| "Untitled".to_string()),
-        body.content.unwrap_or_else(crate::models::note::empty_note_content),
-        max_order + 1
-    )
-    .fetch_one(&state.pool)
-    .await?;
-
-    let _ = activity_service::write_activity(
-        &state.pool,
-        auth.user_id,
-        "note_created",
-        Some(note.id),
-        "note",
-        &format!("Created note: {}", note.title),
-    )
-    .await;
-
+    let mut tx = state.pool.begin().await?;
+    let note = items::create_note(&mut tx, auth.user_id, body).await?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(note)))
 }
 
