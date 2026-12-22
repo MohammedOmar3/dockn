@@ -47,6 +47,9 @@ const MESSAGES_PER_MINUTE: NonZeroU32 = match NonZeroU32::new(20) {
     Some(n) => n,
     None => unreachable!(),
 };
+/// Text waits until there is this much of it, or until the turn ends. Models like to announce what they will
+/// look up, and only the tool call that follows tells such words from an answer.
+const HELD_BYTES: usize = 300;
 /// OpenRouter needs a moment before it knows what a stopped answer cost.
 const COST_DELAY: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 2_000 });
 
@@ -238,6 +241,17 @@ struct Run {
 struct Seen {
     id: Option<String>,
     text: String,
+    /// How much of the text the page has.
+    shown: usize,
+}
+
+impl Seen {
+    fn show(&mut self, events: &UnboundedSender<Event>) {
+        if self.shown < self.text.len() {
+            let _ = events.send(Event::Text { delta: self.text[self.shown..].to_string() });
+            self.shown = self.text.len();
+        }
+    }
 }
 
 type Call = BoxFuture<'static, Result<Turn, LlmError>>;
@@ -340,7 +354,9 @@ impl Run {
                         Delta::Text(_) if cancel.is_cancelled() => {}
                         Delta::Text(delta) => {
                             seen.text.push_str(&delta);
-                            let _ = events.send(Event::Text { delta });
+                            if seen.text.len() >= HELD_BYTES {
+                                seen.show(&events);
+                            }
                         }
                     }
                 };
@@ -352,8 +368,14 @@ impl Run {
             _ = self.cancel.cancelled() => None,
             result = &mut call => Some(result),
         };
-        self.parts.push(Part::Text { text: seen.lock().expect("as above").text.clone() });
-        self.parts.retain(|p| !matches!(p, Part::Text { text } if text.trim().is_empty()));
+        let goes_on = matches!(&result, Some(Ok(turn)) if !request.no_more_tools && !turn.cut_off && !asked_for(turn).is_empty());
+        {
+            let mut seen = seen.lock().expect("as above");
+            if !seen.text.trim().is_empty() && (seen.shown > 0 || !goes_on) {
+                seen.show(&self.events);
+                self.parts.push(Part::Text { text: seen.text.clone() });
+            }
+        }
         let state = self.state.clone();
         Ok(match result {
             Some(Ok(turn)) if turn.cost.is_some() => {
@@ -417,7 +439,7 @@ impl Run {
         if call.name == "draft_task_changes" {
             self.use_source(DataSource::Tasks);
         }
-        let stored = drafts::store(&self.state.pool, self.user_id, self.chat_id, &mut self.refs, &call.name, &call.arguments).await?;
+        let stored = drafts::store(&self.state.pool, self.user_id, self.chat_id, &self.settings, &mut self.refs, &call.name, &call.arguments).await?;
         let draft_id = match stored {
             Ok(id) => id,
             Err(why) => return Ok(mistake(why)),

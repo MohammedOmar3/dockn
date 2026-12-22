@@ -9,13 +9,13 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    refs::{ItemKind, Refs},
+    refs::{lookup, mentioned, ItemKind, ItemView, Refs},
     without_nul,
 };
 use crate::{
     error::{AppError, AppResult},
     models::{
-        ai::{ChangeAction, DraftContent, DraftState, NewNote, NewTask, TaskChange, TaskPatch},
+        ai::{AiSettings, ChangeAction, DraftContent, DraftState, NewNote, NewTask, TaskChange, TaskPatch},
         note::CreateNoteDto,
         notebook::CreateNotebookDto,
         task::{CreateTaskDto, TaskPriority, TaskStatus, UpdateTaskDto},
@@ -124,7 +124,7 @@ struct ChangeArg {
 }
 
 /// Stores a draft, or changes one that still waits. The inner error is for the model to read.
-pub async fn store(pool: &PgPool, user_id: Uuid, chat_id: Uuid, refs: &mut Refs, tool: &str, args: &str) -> AppResult<Result<Uuid, String>> {
+pub async fn store(pool: &PgPool, user_id: Uuid, chat_id: Uuid, settings: &AiSettings, refs: &mut Refs, tool: &str, args: &str) -> AppResult<Result<Uuid, String>> {
     macro_rules! parsed {
         ($value:expr) => {
             match serde_json::from_value($value) {
@@ -135,6 +135,10 @@ pub async fn store(pool: &PgPool, user_id: Uuid, chat_id: Uuid, refs: &mut Refs,
     }
     let Ok(args) = serde_json::from_str::<Value>(args).map(without_nul) else {
         return Ok(Err("Those arguments are not valid JSON.".into()));
+    };
+    let args = match with_titles(pool, user_id, settings, refs, args).await? {
+        Ok(args) => args,
+        Err(why) => return Ok(Err(why)),
     };
     let Replaces { replaces } = parsed!(args.clone());
     let content = match tool {
@@ -181,6 +185,34 @@ pub async fn store(pool: &PgPool, user_id: Uuid, chat_id: Uuid, refs: &mut Refs,
     .fetch_optional(pool)
     .await?;
     Ok(replaced.ok_or_else(|| "That draft can't be changed any more: the user already added or cancelled it. Leave out `replaces` to make a new one, or draft changes to the tasks it made.".into()))
+}
+
+/// Writes out items the model named as `[[t1]]`. Outside a chat such a name means nothing.
+async fn with_titles(pool: &PgPool, user_id: Uuid, settings: &AiSettings, refs: &Refs, args: Value) -> AppResult<Result<Value, String>> {
+    let names = mentioned(&args.to_string());
+    if names.is_empty() {
+        return Ok(Ok(args));
+    }
+    let mut items = lookup(pool, user_id, refs, Some(&names)).await?;
+    items.retain(|_, item| !item.deleted && item.kind.readable(settings));
+    if let Some(unknown) = names.iter().find(|n| !items.contains_key(*n)) {
+        return Ok(Err(format!("There is no item {unknown} to name here. Write what you mean in plain words.")));
+    }
+    fn write_out(value: &mut Value, items: &BTreeMap<String, ItemView>) {
+        match value {
+            Value::String(text) => {
+                for name in mentioned(text) {
+                    *text = text.replace(&format!("[[{name}]]"), &items[&name].title);
+                }
+            }
+            Value::Array(list) => list.iter_mut().for_each(|v| write_out(v, items)),
+            Value::Object(map) => map.values_mut().for_each(|v| write_out(v, items)),
+            _ => {}
+        }
+    }
+    let mut args = args;
+    write_out(&mut args, &items);
+    Ok(Ok(args))
 }
 
 async fn resolve(pool: &PgPool, user_id: Uuid, refs: &Refs, changes: Vec<ChangeArg>) -> AppResult<Result<Vec<TaskChange>, String>> {
@@ -599,7 +631,7 @@ mod tests {
         }
 
         async fn try_draft(&mut self, tool: &str, args: Value) -> Result<Uuid, String> {
-            store(&self.pool, self.me, self.chat, &mut self.refs, tool, &args.to_string()).await.unwrap()
+            store(&self.pool, self.me, self.chat, &AiSettings::default(), &mut self.refs, tool, &args.to_string()).await.unwrap()
         }
 
         async fn content(&self, id: Uuid) -> DraftContent {
@@ -791,6 +823,30 @@ mod tests {
         assert!(matches!(w.content(first).await, DraftContent::Tasks { tasks } if tasks.len() == 1));
         done(w.apply(first).await);
         assert!(w.try_draft("draft_tasks", friday).await.is_err());
+    }
+
+    #[sqlx::test]
+    async fn names_in_a_draft_become_titles(pool: PgPool) {
+        let mut w = World::new(pool).await;
+        let ship = task(&w.pool, w.me, "Ship \"it\"", "done").await;
+        let gone = task(&w.pool, w.me, "Gone", "todo").await;
+        let (t1, t2) = (w.refs.name(ItemKind::Task, ship), w.refs.name(ItemKind::Task, gone));
+        run(&w.pool, "DELETE FROM tasks WHERE id = $1", gone).await;
+        let id = w.draft("draft_notes", json!({ "notebook": "Weeks", "notes": [{ "title": "Week", "markdown": format!("Done:\n\n- [[{t1}]]\n- [x]") }] })).await;
+        let DraftContent::Notes { notes, .. } = w.content(id).await else { panic!() };
+        assert_eq!(notes[0].markdown, "Done:\n\n- Ship \"it\"\n- [x]");
+        let id = w.draft("draft_tasks", json!({ "tasks": [{ "title": format!("Follow up on [[{t1}]]") }] })).await;
+        let DraftContent::Tasks { tasks } = w.content(id).await else { panic!() };
+        assert_eq!(tasks[0].title, "Follow up on Ship \"it\"");
+        // Nothing to write for these, so the model has to say it another way.
+        for name in [t2.as_str(), "t9"] {
+            let why = w.try_draft("draft_tasks", json!({ "tasks": [{ "title": format!("Do [[{name}]]") }] })).await.unwrap_err();
+            assert!(why.contains(name), "{why}");
+        }
+        // A title from a source that is switched off stays out, because the draft goes back to the model.
+        let args = json!({ "tasks": [{ "title": format!("Do [[{t1}]]") }] }).to_string();
+        let off = AiSettings { read_tasks: false, ..Default::default() };
+        assert!(store(&w.pool, w.me, w.chat, &off, &mut w.refs, "draft_tasks", &args).await.unwrap().is_err());
     }
 
     #[sqlx::test]

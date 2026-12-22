@@ -32,6 +32,9 @@
   --tag-blue: oklch(72% 0.12 230); --tag-amber: oklch(74% 0.13 70); --tag-rose: oklch(72% 0.12 15); --tag-green: oklch(72% 0.11 150); --tag-violet: oklch(70% 0.12 300); --tag-slate: oklch(70% 0.02 255);
 
 }
+/* The mode chosen in dockn also goes for what the browser draws itself, such as the calendar in a date field. */
+:root[data-mode="dark"] { color-scheme: dark; }
+:root[data-mode="light"] { color-scheme: light; }
 
 [data-mode="dark"] {
   --color-paper: oklch(16.5% 0.012 255); --color-paper-2: oklch(19.5% 0.013 255); --color-paper-3: oklch(22.5% 0.014 255);

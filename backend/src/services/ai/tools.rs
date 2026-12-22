@@ -146,7 +146,7 @@ pub fn definitions(s: &AiSettings) -> Vec<Value> {
             "notebook": { "type": "string", "description": "The notebook's name" },
             "notes": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "object", "required": ["title", "markdown"], "properties": {
                 "title": { "type": "string" },
-                "markdown": { "type": "string", "description": "The whole note as Markdown, without the title. Write item titles as plain text here, not as names like t1." }
+                "markdown": { "type": "string", "description": "The whole note as Markdown, without the title. Write the titles of items in full. Names like [[t1]] only work in your answer, not here." }
             } } },
             "replaces": replaces
         }),

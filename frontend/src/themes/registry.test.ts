@@ -6,6 +6,19 @@ import { THEMES, getTheme, isThemeKey } from './registry'
 const css = readFileSync(resolve(__dirname, '../styles/themes.css'), 'utf8')
 
 describe('theme registry', () => {
+  it('draws date fields and other browser controls in the mode that dockn shows', () => {
+    const tokens = document.createElement('style')
+    tokens.textContent = readFileSync(resolve(__dirname, '../styles/tokens.css'), 'utf8')
+    document.head.append(tokens)
+    const scheme = (mode?: string) => {
+      if (mode) document.documentElement.dataset.mode = mode
+      else delete document.documentElement.dataset.mode
+      return getComputedStyle(document.documentElement).getPropertyValue('color-scheme')
+    }
+    expect([scheme('dark'), scheme('light'), scheme()]).toEqual(['dark', 'light', 'light dark'])
+    tokens.remove()
+  })
+
   it('has the twelve themes in order', () => {
     expect(THEMES.map((t) => t.key)).toEqual([
       'lyngen', 'baikal', 'brofjorden', 'trossachs', 'gurudongmar', 'herbert',

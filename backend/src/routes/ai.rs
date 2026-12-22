@@ -340,6 +340,27 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn words_before_a_tool_call_are_not_part_of_the_answer(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        let look = |words: &str| Reply::Chunks(vec![text(words), tool_call(0, "c", "list_boards", &json!({})), end(0.001)]);
+        let long = "This is already half an answer. ".repeat(12);
+        let app = App::new(&pool, vec![look("Let me look."), look("Once more."), answer("None yet."), look(&long), answer("That is all.")]).await;
+        let shown = |got: &[(String, Value)]| got.iter().filter(|(n, _)| n == "text").map(|(_, d)| d["delta"].as_str().unwrap().to_string()).collect::<String>();
+        let texts = |got: &[(String, Value)]| {
+            let parts = got.last().unwrap().1["chat"]["messages"].as_array().unwrap().last().unwrap()["parts"].clone();
+            parts.as_array().unwrap().iter().filter(|p| p["type"] == "text").map(|p| p["text"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        let got = say(&app, me, Uuid::new_v4(), "Any boards?").await;
+        assert_eq!((shown(&got).as_str(), texts(&got)), ("None yet.", vec!["None yet.".to_string()]));
+        // The model still knows what it said.
+        assert!(app.fake.requests()[2]["messages"].to_string().contains("Let me look."));
+        // Text that is on the page already doesn't disappear again.
+        let got = say(&app, me, Uuid::new_v4(), "Any boards?").await;
+        assert_eq!(texts(&got), [long.clone(), "That is all.".into()]);
+        assert_eq!(shown(&got), format!("{long}That is all."));
+    }
+
+    #[sqlx::test]
     async fn only_pro_users_can_send(pool: PgPool) {
         let free = user(&pool, "a@example.com").await;
         let app = App::new(&pool, vec![answer("Hi")]).await;
