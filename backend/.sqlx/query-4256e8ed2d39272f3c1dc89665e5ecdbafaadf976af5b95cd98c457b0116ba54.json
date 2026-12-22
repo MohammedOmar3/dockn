@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_usage SET used_micros = GREATEST(0, used_micros + $3) WHERE user_id = $1 AND month = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4256e8ed2d39272f3c1dc89665e5ecdbafaadf976af5b95cd98c457b0116ba54"
+}

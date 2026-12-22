@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO ai_usage (user_id, month, used_micros)\n        SELECT $1, $2, $3 WHERE $3::BIGINT <= $4::BIGINT\n        ON CONFLICT (user_id, month) DO UPDATE\n        SET used_micros = ai_usage.used_micros + EXCLUDED.used_micros\n        WHERE ai_usage.used_micros + EXCLUDED.used_micros <= $4::BIGINT\n        RETURNING used_micros\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used_micros",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "739839f28d3c01c08cd048f945a44ff0c7312b1a20550243584655065c2fcd86"
+}
