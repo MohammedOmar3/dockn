@@ -444,13 +444,20 @@ mod tests {
     #[sqlx::test]
     async fn a_minute_holds_twenty_messages(pool: PgPool) {
         let me = pro(&pool, "a@example.com").await;
-        let app = App::new(&pool, vec![Reply::Hang(vec![])]).await;
+        let other = pro(&pool, "b@example.com").await;
+        let app = App::new(&pool, vec![]).await;
+        // Somebody else's chat refuses every message without asking the AI, but only after the limit counted it.
         let chat = Uuid::new_v4();
-        let _first = app.send(Some(me), "POST", &path(chat), message("Hi")).await;
-        for _ in 0..19 {
-            assert_eq!(app.call(me, "POST", &path(chat), message("Hi")).await.0, 409);
+        sqlx::query("INSERT INTO ai_chats (id, user_id, title) VALUES ($1, $2, 'Theirs')").bind(chat).bind(other).execute(&pool).await.unwrap();
+        let begun = std::time::Instant::now();
+        let mut let_in = 0;
+        while app.call(me, "POST", &path(chat), message("Hi")).await.0 != 429 {
+            let_in += 1;
+            assert!(let_in < 100, "nothing stops them");
         }
-        assert_eq!(app.call(me, "POST", &path(chat), message("Hi")).await.0, 429);
+        // One comes back every three seconds, which a slow computer can reach before the end.
+        let came_back = begun.elapsed().as_secs() / 3;
+        assert!((20..=20 + came_back).contains(&let_in), "{let_in} let in, {came_back} came back");
     }
 
     #[sqlx::test]
