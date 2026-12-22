@@ -12,6 +12,7 @@ A personal productivity workspace built to keep your development workflow in one
 | **Daily Logs** | Rich-text journal entries per day with a mood score and auto-save — good for end-of-day standups or retrospectives |
 | **Notes** | Notebooks → Notes hierarchy. Each note uses a TipTap rich-text editor with JSONB content stored in Postgres |
 | **Whiteboards** | Excalidraw-powered infinite canvas for diagrams, sketching, and brainstorming |
+| **docknAI** | An assistant (Pro) that answers questions about your tasks, notes and journal, searches the web, and drafts tasks, notes and changes for you to approve |
 | **Dashboard** | At-a-glance stats: open tasks, overdue count, completion rate, and a live activity feed |
 | **Tags** | Reusable colour-coded tags attachable to tasks |
 | **Activity feed** | Every create/update action is logged and surfaced on the dashboard |
@@ -39,8 +40,8 @@ dockn/
 │   │   ├── middleware/        # JWT auth extractor, rate limiting
 │   │   ├── models/            # Task, Note, DailyLog, Tag, …
 │   │   ├── routes/            # Axum route handlers
-│   │   └── services/          # activity_service, auth_service
-│   ├── migrations/            # 13 sequential sqlx migrations
+│   │   └── services/          # activity_service, auth_service, ai/ (docknAI), …
+│   ├── migrations/            # sequential sqlx migrations
 │   ├── Cargo.toml
 │   ├── Dockerfile
 │   └── .env.example
@@ -95,6 +96,8 @@ REFRESH_TOKEN_SECRET=<generate: openssl rand -hex 64>
 FRONTEND_URL=http://localhost:3000
 RUST_LOG=debug
 PORT=8080
+# Optional, for docknAI
+OPENROUTER_API_KEY=<from openrouter.ai, with its own spending limit>
 ```
 
 ```bash
@@ -161,7 +164,7 @@ npx tsc --noEmit
 1. Push to GitHub
 2. New Project → Deploy from GitHub repo
 3. Add a **PostgreSQL** service — `DATABASE_URL` is injected automatically
-4. Set variables: `JWT_SECRET`, `REFRESH_TOKEN_SECRET`, `FRONTEND_URL`, `RUST_LOG=info`, and for photos a Railway bucket's `BUCKET_ENDPOINT`, `BUCKET_NAME`, `BUCKET_REGION`, `BUCKET_ACCESS_KEY_ID`, `BUCKET_SECRET_ACCESS_KEY` (optional `BUCKET_URL_STYLE=path`). Without them, photos go to a local `UPLOAD_DIR` (default `./uploads`).
+4. Set variables: `JWT_SECRET`, `REFRESH_TOKEN_SECRET`, `FRONTEND_URL`, `RUST_LOG=info`, and for photos a Railway bucket's `BUCKET_ENDPOINT`, `BUCKET_NAME`, `BUCKET_REGION`, `BUCKET_ACCESS_KEY_ID`, `BUCKET_SECRET_ACCESS_KEY` (optional `BUCKET_URL_STYLE=path`). For docknAI add `OPENROUTER_API_KEY`: use a key with its own spending limit, and set the OpenRouter account to **ZDR only** for Google and for all other models. Without them, photos go to a local `UPLOAD_DIR` (default `./uploads`).
 5. Railway uses `railway.toml` + `backend/Dockerfile` automatically
 
 ### Vercel (frontend)
@@ -183,4 +186,5 @@ After both are live, update `FRONTEND_URL` on Railway to your Vercel URL to allo
 | `REFRESH_TOKEN_SECRET` | Railway | You (64+ chars) |
 | `FRONTEND_URL` | Railway | You (Vercel URL) |
 | `RUST_LOG` | Railway | You (`info`) |
+| `OPENROUTER_API_KEY` | Railway | You (docknAI only) |
 | `VITE_API_URL` | Vercel | You (Railway URL) |
