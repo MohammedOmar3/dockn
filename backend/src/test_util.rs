@@ -55,3 +55,76 @@ pub async fn board(pool: &PgPool, user: Uuid, title: &str) -> Uuid {
 pub async fn run(pool: &PgPool, sql: &str, id: Uuid) {
     sqlx::query(sql).bind(id).execute(pool).await.unwrap();
 }
+
+/// The whole application with a scripted OpenRouter behind it.
+pub struct App {
+    router: axum::Router,
+    pub fake: crate::services::ai::fake::Fake,
+}
+
+impl App {
+    pub async fn new(pool: &PgPool, replies: Vec<crate::services::ai::fake::Reply>) -> App {
+        use crate::services::{ai, storage::Storage};
+        static SECRET: std::sync::Once = std::sync::Once::new();
+        SECRET.call_once(|| {
+            if std::env::var("JWT_SECRET").is_err() {
+                std::env::set_var("JWT_SECRET", "a secret for tests");
+            }
+        });
+        let fake = ai::fake::Fake::start(replies).await;
+        let config = crate::config::Config {
+            database_url: String::new(),
+            jwt_secret: String::new(),
+            refresh_token_secret: String::new(),
+            frontend_url: "http://localhost:3000".into(),
+            port: 0,
+            is_production: false,
+            openrouter_api_key: Some("key".into()),
+            openrouter_base_url: fake.url.clone(),
+        };
+        let state = crate::AppState {
+            pool: pool.clone(),
+            ai: ai::run::AiState::new(&config),
+            config,
+            storage: Storage::Local { dir: std::env::temp_dir() },
+        };
+        App { router: crate::app(std::sync::Arc::new(state)), fake }
+    }
+
+    pub async fn send(&self, who: Option<Uuid>, method: &str, path: &str, body: serde_json::Value) -> axum::response::Response {
+        use tower::ServiceExt;
+        let mut req = axum::http::Request::builder().method(method).uri(path).header("accept-encoding", "gzip");
+        if let Some(id) = who {
+            let token = crate::services::auth_service::issue_access_token(id, "a@example.com", &std::env::var("JWT_SECRET").unwrap()).unwrap();
+            req = req.header("cookie", format!("access_token={token}"));
+        }
+        let req = match body {
+            serde_json::Value::Null => req.body(axum::body::Body::empty()),
+            body => req.header("content-type", "application/json").body(axum::body::Body::from(body.to_string())),
+        };
+        self.router.clone().oneshot(req.unwrap()).await.unwrap()
+    }
+
+    /// The status and the body, for everything that answers with plain JSON.
+    pub async fn call(&self, who: Uuid, method: &str, path: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+        let res = self.send(Some(who), method, path, body).await;
+        let status = res.status().as_u16();
+        (status, serde_json::from_str(&body_text(res).await).unwrap_or_default())
+    }
+}
+
+pub async fn body_text(res: axum::response::Response) -> String {
+    use futures_util::StreamExt;
+    let zipped = res.headers().get("content-encoding").is_some();
+    let mut bytes = vec![];
+    let mut stream = res.into_body().into_data_stream();
+    while let Some(chunk) = stream.next().await {
+        bytes.extend(chunk.unwrap());
+    }
+    if zipped {
+        let mut plain = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&bytes[..]), &mut plain).unwrap();
+        return plain;
+    }
+    String::from_utf8(bytes).unwrap()
+}

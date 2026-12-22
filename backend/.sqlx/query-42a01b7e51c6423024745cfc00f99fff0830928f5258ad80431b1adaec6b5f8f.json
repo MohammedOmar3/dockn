@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO ai_settings AS s (user_id, read_tasks, read_notes, read_journal, read_boards, web_search, model)\n        VALUES ($1, COALESCE($2, TRUE), COALESCE($3, TRUE), COALESCE($4, TRUE), COALESCE($5, TRUE), COALESCE($6, TRUE), COALESCE($7, 'fast'))\n        ON CONFLICT (user_id) DO UPDATE SET\n            read_tasks   = COALESCE($2, s.read_tasks),\n            read_notes   = COALESCE($3, s.read_notes),\n            read_journal = COALESCE($4, s.read_journal),\n            read_boards  = COALESCE($5, s.read_boards),\n            web_search   = COALESCE($6, s.web_search),\n            model        = COALESCE($7, s.model)\n        RETURNING read_tasks, read_notes, read_journal, read_boards, web_search, model AS \"model: AiModel\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "read_tasks",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "read_notes",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "read_journal",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "read_boards",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "web_search",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "model: AiModel",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "42a01b7e51c6423024745cfc00f99fff0830928f5258ad80431b1adaec6b5f8f"
+}

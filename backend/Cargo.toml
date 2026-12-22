@@ -76,4 +76,5 @@ codegen-units = 1
 strip = true
 
 [dev-dependencies]
+flate2 = "1.1.11"
 kamadak-exif = { version = "0.6" }

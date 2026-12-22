@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_chats SET updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING refs",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "refs",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "962c714ae5cdc7ba15ff9ba6298148e712c8741efd8c6d28e8b039bccaafcb51"
+}

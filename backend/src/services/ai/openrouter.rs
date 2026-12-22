@@ -22,10 +22,13 @@ pub struct OpenRouter {
     key: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct ChatRequest {
     pub model: AiModel,
     pub messages: Vec<Value>,
     pub tools: Vec<Value>,
+    /// Makes the model answer with what it has.
+    pub no_more_tools: bool,
     pub max_tokens: u32,
 }
 
@@ -113,6 +116,10 @@ impl ChatRequest {
         body["messages"] = self.messages.clone().into();
         if !self.tools.is_empty() {
             body["tools"] = self.tools.clone().into();
+            // The tools stay listed: a chat that holds tool calls is refused without them.
+            if self.no_more_tools {
+                body["tool_choice"] = "none".into();
+            }
         }
         body
     }
@@ -313,7 +320,7 @@ mod tests {
     use crate::services::ai::fake::{answer, end, event, text, Fake, Reply};
 
     fn request(model: AiModel) -> ChatRequest {
-        ChatRequest { model, messages: vec![json!({ "role": "user", "content": "Hi" })], tools: vec![], max_tokens: 4096 }
+        ChatRequest { model, messages: vec![json!({ "role": "user", "content": "Hi" })], tools: vec![], no_more_tools: false, max_tokens: 4096 }
     }
 
     async fn ask(replies: Vec<Reply>) -> (Fake, Result<Turn, LlmError>, String) {

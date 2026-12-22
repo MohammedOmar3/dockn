@@ -78,7 +78,7 @@ pub struct LogResult {
 }
 
 /// A `LIKE` pattern that finds `q` literally anywhere, whatever wildcards it contains.
-fn contains_pattern(q: &str) -> String {
+pub fn contains_pattern(q: &str) -> String {
     let escaped = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
     format!("%{escaped}%")
 }

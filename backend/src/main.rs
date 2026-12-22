@@ -22,6 +22,42 @@ pub struct AppState {
     pub pool: sqlx::PgPool,
     pub config: config::Config,
     pub storage: services::storage::Storage,
+    pub ai: services::ai::run::AiState,
+}
+
+/// Every route with the layers around it.
+fn app(state: Arc<AppState>) -> Router {
+    // CORS
+    let cors = CorsLayer::new()
+        .allow_origin(
+            state
+                .config
+                .frontend_url
+                .parse::<axum::http::HeaderValue>()
+                .expect("Invalid FRONTEND_URL"),
+        )
+        .allow_methods([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+            axum::http::Method::OPTIONS,
+        ])
+        .allow_headers([
+            axum::http::header::CONTENT_TYPE,
+            axum::http::header::AUTHORIZATION,
+        ])
+        .expose_headers([axum::http::header::SET_COOKIE])
+        .allow_credentials(true);
+
+    Router::new()
+        .merge(routes::router())
+        .layer(middleware::security_headers::layer())
+        .layer(cors)
+        .layer(CompressionLayer::new())
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
 }
 
 #[tokio::main]
@@ -52,38 +88,11 @@ async fn main() -> anyhow::Result<()> {
 
     let storage = services::storage::Storage::from_env()?;
     tracing::info!(remote = storage.is_remote(), "Photo storage ready");
-    let state = Arc::new(AppState { pool, config: config.clone(), storage });
+    services::ai::run::recover(&pool).await?;
+    let ai = services::ai::run::AiState::new(&config);
+    let state = Arc::new(AppState { pool, config: config.clone(), storage, ai });
 
-    // CORS
-    let cors = CorsLayer::new()
-        .allow_origin(
-            config
-                .frontend_url
-                .parse::<axum::http::HeaderValue>()
-                .expect("Invalid FRONTEND_URL"),
-        )
-        .allow_methods([
-            axum::http::Method::GET,
-            axum::http::Method::POST,
-            axum::http::Method::PUT,
-            axum::http::Method::PATCH,
-            axum::http::Method::DELETE,
-            axum::http::Method::OPTIONS,
-        ])
-        .allow_headers([
-            axum::http::header::CONTENT_TYPE,
-            axum::http::header::AUTHORIZATION,
-        ])
-        .expose_headers([axum::http::header::SET_COOKIE])
-        .allow_credentials(true);
-
-    let app = Router::new()
-        .merge(routes::router())
-        .layer(middleware::security_headers::layer())
-        .layer(cors)
-        .layer(CompressionLayer::new())
-        .layer(TraceLayer::new_for_http())
-        .with_state(state);
+    let app = app(state);
 
     let addr = format!("0.0.0.0:{}", config.port);
     tracing::info!("Listening on {}", addr);
