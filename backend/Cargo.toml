@@ -46,7 +46,7 @@ thiserror = "1"
 anyhow = "1"
 
 # HTTP client (object storage)
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
 
 # Photos
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
@@ -65,6 +65,9 @@ utoipa-swagger-ui = { version = "7", features = ["axum"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
+futures-util = "0.3.34"
+dashmap = "5"
+tokio-util = "0.7.20"
 
 [profile.release]
 opt-level = 3

@@ -8,6 +8,9 @@ pub struct Config {
     pub frontend_url: String,
     pub port: u16,
     pub is_production: bool,
+    /// Without a key everything but docknAI works.
+    pub openrouter_api_key: Option<String>,
+    pub openrouter_base_url: String,
 }
 
 impl Config {
@@ -25,6 +28,9 @@ impl Config {
                 || env::var("IS_PRODUCTION")
                     .map(|v| v == "true")
                     .unwrap_or(false),
+            openrouter_api_key: env::var("OPENROUTER_API_KEY").ok(),
+            openrouter_base_url: env::var("OPENROUTER_BASE_URL")
+                .unwrap_or_else(|_| "https://openrouter.ai/api/v1".to_string()),
         })
     }
 }
