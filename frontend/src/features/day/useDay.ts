@@ -4,13 +4,10 @@ import { ApiError, daysApi, logsApi } from '@/api/client'
 import type { DayResponse } from '@/types'
 import { useDebouncedNoteSave } from '@/pages/notes/useDebouncedNoteSave'
 import { toDayDoc, type DayDoc } from './entries'
+import { timezone } from '@/lib/dates'
 
 export type DayUpdate = (day: DayDoc) => DayDoc
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-
-export function timezone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-}
 
 /**
  * Loads one day and saves its journal. Saves are serialized per hook (one in flight at a time,

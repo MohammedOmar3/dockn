@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addDays, toDateString, todayString } from './dates'
+import { addDays, toDateString, todayString, whenLabel } from './dates'
 
 describe('addDays', () => {
   it('steps back exactly one day per call', () => {
@@ -29,5 +29,17 @@ describe('toDateString', () => {
 describe('todayString', () => {
   it('uses the injected clock', () => {
     expect(todayString(new Date(2026, 8, 24, 0, 30))).toBe('2026-09-24')
+  })
+})
+
+describe('whenLabel', () => {
+  const now = new Date(2026, 11, 22, 9)
+  const label = (y: number, m: number, d: number) => whenLabel(new Date(y, m - 1, d, 23, 30).toISOString(), now)
+  it('names recent days and dates older ones', () => {
+    expect(label(2026, 12, 22)).toBe('Today')
+    expect(label(2026, 12, 21)).toBe('Yesterday')
+    expect(label(2026, 12, 16)).toBe('Wednesday')
+    expect(label(2026, 12, 15)).toBe('15 Dec')
+    expect(label(2025, 12, 15)).toBe('15 Dec 2025')
   })
 })

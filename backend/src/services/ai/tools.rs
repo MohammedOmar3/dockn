@@ -88,7 +88,7 @@ pub fn definitions(s: &AiSettings) -> Vec<Value> {
     if s.read_tasks {
         tools.push(tool(
             "list_tasks",
-            "Lists the user's tasks. finished: finished in the period. worked_on: finished, edited or in progress in the period. due: due in the period. open and overdue need no period. Without a period it means today.",
+            "Lists the user's tasks. finished: finished in the period. worked_on: finished, edited or in progress in the period. due: due in the period. open and overdue need no period; tasks "left over" from earlier days are the overdue ones. Without a period it means today.",
             json!({
                 "match": { "type": "string", "enum": ["finished", "worked_on", "due", "open", "overdue"] },
                 "from": date("First day"),

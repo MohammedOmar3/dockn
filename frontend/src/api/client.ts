@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The whole answer, for errors that carry more than a message. */
+    public body?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -53,6 +55,11 @@ export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit)
   return fetch(input, { ...init, credentials: 'include' })
 }
 
+export async function responseError(res: Response): Promise<ApiError> {
+  const body = await res.json().catch(() => undefined)
+  return new ApiError(res.status, body?.error ?? `Request failed: ${res.status}`, body)
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -81,12 +88,7 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    let message = `Request failed: ${res.status}`
-    try {
-      const body = await res.json()
-      if (body?.error) message = body.error
-    } catch {}
-    throw new ApiError(res.status, message)
+    throw await responseError(res)
   }
 
   // 204 No Content
@@ -281,4 +283,30 @@ export const searchApi = {
     request<import('@/types').SearchResults>(
       `/api/search?q=${encodeURIComponent(q)}${type ? `&type=${type}` : ''}`,
     ),
+}
+
+// ── docknAI ───────────────────────────────────────────────────────────────────
+
+export const aiApi = {
+  home: (tz: string) => request<import('@/features/ai/types').AiHome>(`/api/ai/home?tz=${encodeURIComponent(tz)}`),
+  saveSettings: (body: Partial<import('@/features/ai/types').AiSettings>) =>
+    request<import('@/features/ai/types').AiSettings>('/api/ai/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  chats: (q: string) => request<import('@/features/ai/types').ChatEntry[]>(`/api/ai/chats?q=${encodeURIComponent(q)}`),
+  chat: (id: string) => request<import('@/features/ai/types').ChatView>(`/api/ai/chats/${id}`),
+  /** Answers with a stream of events. */
+  send: (id: string, text: string, tz: string, signal?: AbortSignal) =>
+    sessionFetch(`${API_BASE}/api/ai/chats/${id}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, tz }),
+      signal,
+    }),
+  stop: (id: string) => request<void>(`/api/ai/chats/${id}/stop`, { method: 'POST' }),
+  deleteChat: (id: string) => request<void>(`/api/ai/chats/${id}`, { method: 'DELETE' }),
+  deleteAllChats: () => request<void>('/api/ai/chats', { method: 'DELETE' }),
+  /** A 409 whose body has `changed` means the tasks were edited since: nothing was saved. */
+  applyDraft: (id: string, content: import('@/features/ai/types').DraftContent, overwrite = false) =>
+    request<import('@/features/ai/types').DraftView>(`/api/ai/drafts/${id}/apply`, { method: 'POST', body: JSON.stringify({ content, overwrite }) }),
+  cancelDraft: (id: string) => request<import('@/features/ai/types').DraftView>(`/api/ai/drafts/${id}/cancel`, { method: 'POST' }),
+  undoDraft: (id: string) => request<import('@/features/ai/types').DraftView>(`/api/ai/drafts/${id}/undo`, { method: 'POST' }),
 }

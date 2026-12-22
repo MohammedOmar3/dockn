@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FileText, ListChecks, MessageSquare, NotebookPen, PenTool, Search, SquareCheck, Sun } from 'lucide-react'
+import { FileText, ListChecks, MessageSquare, NotebookPen, PenTool, Search, SquareCheck, Sun, type LucideIcon } from 'lucide-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { searchApi } from '@/api/client'
@@ -10,13 +10,13 @@ import { Kbd } from '@/components/ui/kit'
 import { Overlay } from '@/components/ui/Modal'
 import type { SearchResults } from '@/types'
 
-const PAGES = [
+const PAGES: { label: string; to: string; icon: LucideIcon; also?: string[] }[] = [
   { label: 'Today', to: '/today', icon: Sun },
   { label: 'Tasks', to: '/tasks', icon: ListChecks },
   { label: 'Journal', to: '/journal', icon: NotebookPen },
   { label: 'Notes', to: '/notes', icon: FileText },
   { label: 'Whiteboards', to: '/whiteboards', icon: PenTool },
-  { label: 'Ask', to: '/chat', icon: MessageSquare },
+  { label: 'docknAI', to: '/ai', icon: MessageSquare, also: ['ai', 'ask', 'chat'] },
 ]
 
 interface Hit {
@@ -85,7 +85,7 @@ export function SearchModal() {
   }, [searchOpen, setSearchOpen])
 
   const hits = useMemo<Hit[]>(() => {
-    const pages = PAGES.filter((p) => !typed || p.label.toLowerCase().startsWith(typed.toLowerCase())).map((p) => ({ key: p.to, group: 'Go to', title: p.label, icon: p.icon, open: () => navigate(p.to) }))
+    const pages = PAGES.filter((p) => !typed || [p.label, ...(p.also ?? [])].some((name) => name.toLowerCase().startsWith(typed.toLowerCase()))).map((p) => ({ key: p.to, group: 'Go to', title: p.label, icon: p.icon, open: () => navigate(p.to) }))
     if (!searching || !data) return pages
     return [
       ...pages,

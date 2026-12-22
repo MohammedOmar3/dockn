@@ -20,7 +20,7 @@ import { DayPage } from '@/features/day/DayPage'
 
 // Heavy pages load on demand (Excalidraw, the AI chat).
 const Whiteboards = lazy(() => import('@/pages/Whiteboards'))
-const Chat = lazy(() => import('@/pages/Chat'))
+const AiPage = lazy(() => import('@/features/ai/AiPage'))
 
 const page = (el: ReactNode) => (
   <RouteErrorBoundary>
@@ -50,9 +50,10 @@ function AppRoutes() {
         <Route path="/tasks" element={page(<Tasks />)} />
         <Route path="/notes" element={page(<Notes />)} />
         <Route path="/whiteboards" element={page(<Whiteboards />)} />
-        <Route path="/chat" element={page(<Chat />)} />
+        <Route path="/ai/:chatId?" element={page(<AiPage />)} />
       </Route>
 
+      <Route path="/chat" element={<Navigate to="/ai" replace />} />
       <Route path="/logs" element={<Navigate to="/journal" replace />} />
       <Route path="/settings" element={<Navigate to="/today?settings=account" replace />} />
       <Route path="*" element={<NotFound />} />

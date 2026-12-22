@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Check, FileText, Image as ImageIcon, ListChecks, MessageSquare, NotebookPen, PenTool, Search, SquareCheck, Sun, SunMoon } from 'lucide-react'
 import { useAppearance } from '@/themes/ThemeProvider'
 import { SAMPLE_PHOTO_CREDITS, THEMES, getTheme, type ThemeKey } from '@/themes/registry'
+import { AiMark } from '@/features/ai/AiMark'
 import '@/features/landing/landing.css'
 
 const ic = { className: 'icon', 'aria-hidden': true } as const
@@ -69,7 +70,7 @@ export default function Landing() {
                 <span className="w-nav"><NotebookPen {...ic} />Journal</span>
                 <span className="w-nav"><FileText {...ic} />Notes</span>
                 <span className="w-nav"><PenTool {...ic} />Whiteboards</span>
-                <span className="w-nav"><MessageSquare {...ic} />Ask</span>
+                <span className="w-nav"><MessageSquare {...ic} /><AiMark size="nav" /></span>
               </div>
               <div className="w-sheet">
                 <div className="w-cover" />

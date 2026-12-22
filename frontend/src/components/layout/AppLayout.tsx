@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { NavLink, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Book, FileText, ListChecks, LogOut, Menu, MessageSquare, NotebookPen, PenTool, Plus, Search, Settings, SunMoon, Sun, X } from 'lucide-react'
+import { Book, FileText, ListChecks, LogOut, Menu, MessageSquare, NotebookPen, PenTool, Plus, Search, Settings, SunMoon, Sun, X, type LucideIcon } from 'lucide-react'
 import { notebooksApi } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
 import { useUIStore } from '@/store/uiStore'
@@ -11,16 +11,17 @@ import { SearchModal } from '@/components/ui/SearchModal'
 import { CaptureModal } from '@/components/ui/CaptureModal'
 import { Kbd } from '@/components/ui/kit'
 import { useDialog } from '@/components/ui/useDialog'
+import { AiMark } from '@/features/ai/AiMark'
 import { MOD_KEY } from '@/lib/platform'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 
-const NAV = [
+const NAV: { to: string; icon: LucideIcon; label: string; match: string[]; mark?: boolean }[] = [
   { to: '/today', icon: Sun, label: 'Today', match: ['/today', '/day/'] },
   { to: '/tasks', icon: ListChecks, label: 'Tasks', match: ['/tasks'] },
   { to: '/journal', icon: NotebookPen, label: 'Journal', match: ['/journal'] },
   { to: '/notes', icon: FileText, label: 'Notes', match: ['/notes'] },
   { to: '/whiteboards', icon: PenTool, label: 'Whiteboards', match: ['/whiteboards'] },
-  { to: '/chat', icon: MessageSquare, label: 'Ask', match: ['/chat'] },
+  { to: '/ai', icon: MessageSquare, label: 'docknAI', match: ['/ai'], mark: true },
 ]
 
 const navItem =
@@ -58,10 +59,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         Search or jump to
         <span className="ml-auto"><Kbd>{MOD_KEY} K</Kbd></span>
       </button>
-      {NAV.map(({ to, icon: Icon, label, match }) => (
+      {NAV.map(({ to, icon: Icon, label, match, mark }) => (
         <NavLink key={to} to={to} onClick={onNavigate} className={clsx(navItem, match.some((m) => pathname.startsWith(m)) && navActive)}>
           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {label}
+          {mark ? <AiMark size="nav" /> : label}
         </NavLink>
       ))}
       {notebooks.length > 0 && <p className="mt-6 px-2 pb-1 text-xs text-muted">Notebooks</p>}

@@ -23,6 +23,23 @@ export function dayLabel(date: string): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
 }
 
+/** The browser's timezone, such as Asia/Dubai. */
+export function timezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+}
+
+/** "Today", "Yesterday", "Sunday" for the last week, then "14 Dec". */
+export function whenLabel(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso)
+  const day = toDateString(then)
+  const today = todayString(now)
+  if (day >= today) return 'Today'
+  if (day === addDays(today, -1)) return 'Yesterday'
+  if (day > addDays(today, -7)) return then.toLocaleDateString('en-GB', { weekday: 'long' })
+  const sameYear = then.getFullYear() === now.getFullYear()
+  return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
 export function dayHref(date: string): string {
   return date === todayString() ? '/today' : `/day/${date}`
 }
