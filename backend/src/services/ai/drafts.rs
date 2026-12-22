@@ -434,14 +434,15 @@ pub async fn apply(pool: &PgPool, user_id: Uuid, id: Uuid, edited: DraftContent,
 
 fn pending(state: DraftState) -> AppResult<()> {
     match state {
-        DraftState::Pending => Ok(()),
+        // Taking it back brings the card back, to change something and add it again.
+        DraftState::Pending | DraftState::Undone => Ok(()),
         DraftState::Cancelled => Err(AppError::Conflict("This draft was cancelled".into())),
-        DraftState::Applied | DraftState::Undone => Err(AppError::Conflict("This draft was already added".into())),
+        DraftState::Applied => Err(AppError::Conflict("This draft was already added".into())),
     }
 }
 
 pub async fn cancel(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<DraftView> {
-    let done = sqlx::query!("UPDATE ai_drafts SET state = 'cancelled' WHERE id = $1 AND user_id = $2 AND state = 'pending'", id, user_id).execute(pool).await?;
+    let done = sqlx::query!("UPDATE ai_drafts SET state = 'cancelled' WHERE id = $1 AND user_id = $2 AND state IN ('pending', 'undone')", id, user_id).execute(pool).await?;
     let view = view(pool, user_id, id).await?;
     if done.rows_affected() == 0 && view.state != DraftState::Cancelled {
         return Err(AppError::Conflict("This draft was already added".into()));
@@ -452,7 +453,7 @@ pub async fn cancel(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<DraftVi
 /// Takes an added draft back: all of it, or nothing if anything was edited since.
 pub async fn undo(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<DraftView> {
     let mut tx = pool.begin().await?;
-    let row = sqlx::query!(r#"SELECT state AS "state: DraftState", undo, applied_at FROM ai_drafts WHERE id = $1 AND user_id = $2 FOR UPDATE"#, id, user_id)
+    let row = sqlx::query!(r#"SELECT content, state AS "state: DraftState", undo, applied_at FROM ai_drafts WHERE id = $1 AND user_id = $2 FOR UPDATE"#, id, user_id)
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(AppError::NotFound)?;
@@ -534,7 +535,16 @@ pub async fn undo(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<DraftView
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query!("UPDATE ai_drafts SET state = 'undone', undo = NULL WHERE id = $1", id).execute(&mut *tx).await?;
+    // Putting a task back changes its date of change, which the next "Add" compares with.
+    let mut content: DraftContent = serde_json::from_value(row.content).map_err(|e| AppError::Internal(e.into()))?;
+    if let DraftContent::TaskChanges { changes } = &mut content {
+        for change in changes {
+            if let Some(task) = lock_task(&mut tx, user_id, change.task_id).await? {
+                change.base_updated_at = task.updated_at;
+            }
+        }
+    }
+    sqlx::query!("UPDATE ai_drafts SET content = $2, state = 'undone', result = NULL, undo = NULL WHERE id = $1", id, json!(content)).execute(&mut *tx).await?;
     tx.commit().await?;
     view(pool, user_id, id).await
 }
@@ -720,7 +730,10 @@ mod tests {
         assert_eq!((undone.state, undone.can_undo), (DraftState::Undone, false));
         assert_eq!(w.count("tasks").await, 0);
         conflict(undo(&w.pool, w.me, id).await);
+        // It can be added again, and once.
+        assert_eq!(done(apply(&w.pool, w.me, id, edited.clone(), false).await).state, DraftState::Applied);
         conflict(apply(&w.pool, w.me, id, edited, false).await);
+        assert_eq!(w.count("tasks").await, 2);
     }
 
     #[sqlx::test]
@@ -828,6 +841,9 @@ mod tests {
         assert_eq!(w.count("tasks").await, 1);
         undo(&w.pool, w.me, id).await.unwrap();
         assert_eq!((w.row(finished).await, w.row(gone).await), before);
+        // Our own undo is not somebody else's edit: it can be added again without a warning.
+        done(w.apply(id).await);
+        assert_eq!(w.count("tasks").await, 1);
     }
 
     #[sqlx::test]

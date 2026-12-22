@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_drafts SET state = 'cancelled' WHERE id = $1 AND user_id = $2 AND state IN ('pending', 'undone')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "784e5bfa9946dde2d897e33f2cc1d20e06582780068ffa1c6fc8975820506f8a"
+}

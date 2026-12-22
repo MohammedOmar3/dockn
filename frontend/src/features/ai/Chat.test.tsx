@@ -96,6 +96,18 @@ describe('a chat on the page', () => {
     expect(screen.queryByLabelText('Your message')).toBeNull()
   })
 
+  it('shows a draft only where it was last changed', async () => {
+    const [asked, answered] = aChat().messages
+    const part = { type: 'draft' as const, draft_id: 'd-1' }
+    const content = { kind: 'tasks' as const, tasks: [{ title: 'Pack', description: null, priority: 'low' as const, due_date: null }] }
+    const drafts = { 'd-1': { id: 'd-1', state: 'pending' as const, content, result: null, can_undo: false, now: [], notebook_exists: false } }
+    api.chat.mockResolvedValue(aChat({ drafts, messages: [asked, { ...answered, parts: [part] }, { ...asked, id: 'm3' }, { ...answered, id: 'm4', parts: [part] }] }))
+    show('/ai/c1')
+    expect(await screen.findByText('Updated below')).toBeTruthy()
+    expect(screen.getAllByText('Does this capture what you need?')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Add 1 task' })).toBeTruthy()
+  })
+
   it('without Pro a chat can be read but not continued', async () => {
     api.home.mockResolvedValue(aHome({ is_pro: false }))
     api.chat.mockResolvedValue(aChat())

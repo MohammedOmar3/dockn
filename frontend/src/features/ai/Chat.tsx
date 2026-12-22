@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { ErrorState, Skeleton } from '@/components/ui/kit'
 import { apiErrorMessage } from '@/lib/errors'
 import { Answer, Busy, plainText } from './Answer'
 import { Composer } from './Composer'
+import { DraftCard } from './DraftCard'
 import type { ChatView, Message } from './types'
 import { useChat } from './useChat'
 
@@ -59,6 +60,22 @@ export function Chat({ id, notice, onSend }: ChatProps) {
   const { chat, loadError, reload, streaming, waiting, error, stop } = useChat(id)
   const { box, onScroll, toEnd } = useFollow(chat, streaming)
 
+  // A draft that was rewritten belongs to several messages. Its card is where it was last written.
+  const cardAt = useMemo(() => {
+    const at: Record<string, string> = {}
+    for (const m of chat?.messages ?? []) for (const p of m.parts) if (p.type === 'draft') at[p.draft_id] = m.id
+    return at
+  }, [chat])
+  const drafts = chat?.drafts
+  const renderDraft = useCallback(
+    (draftId: string, messageId: string) => {
+      const draft = drafts?.[draftId]
+      if (!draft) return null
+      return cardAt[draftId] === messageId ? <DraftCard draft={draft} chatId={id} /> : <p className="mb-4 text-sm text-muted">Updated below</p>
+    },
+    [drafts, cardAt, id],
+  )
+
   const messages = chat?.messages ?? []
   const last = messages.at(-1)
   const unfinished = last?.role === 'assistant' && last.status === 'running'
@@ -86,7 +103,7 @@ export function Chat({ id, notice, onSend }: ChatProps) {
     )
   }
 
-  const answer = (message: Message, isLive = false) => <Answer message={message} items={chat?.items ?? {}} renderDraft={noDraft} live={isLive} />
+  const answer = (message: Message, isLive = false) => <Answer message={message} items={chat?.items ?? {}} renderDraft={renderDraft} live={isLive} />
   const growing = unfinished ? last : NOTHING
 
   return (
@@ -146,5 +163,3 @@ export function Chat({ id, notice, onSend }: ChatProps) {
     </>
   )
 }
-
-const noDraft = () => null

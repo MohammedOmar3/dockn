@@ -76,7 +76,8 @@ function components(items: Items, sources: WebSource[]): Components {
   }
 }
 
-function Text({ text, items, sources }: { text: string; items: Items; sources: WebSource[] }) {
+/** The Markdown of an answer or a drafted note. */
+export function RichText({ text, items, sources }: { text: string; items: Items; sources: WebSource[] }) {
   return (
     <div className="break-words leading-[1.7]">
       {/* Every address is checked where it is drawn, so none needs cleaning here. */}
@@ -167,7 +168,7 @@ function pieces(parts: Part[]): Piece[] {
 interface AnswerProps {
   message: Message
   items: Items
-  renderDraft: (id: string) => ReactNode
+  renderDraft: (id: string, messageId: string) => ReactNode
   /** The last text is still arriving. */
   live?: boolean
 }
@@ -178,8 +179,8 @@ export const Answer = memo(function Answer({ message, items, renderDraft, live }
   return (
     <div className="mb-6">
       {list.map((part, i) => {
-        if (part.type === 'text') return <Text key={i} text={live && i === list.length - 1 ? settled(part.text) : part.text} items={items} sources={sources} />
-        if (part.type === 'draft') return <Fragment key={i}>{renderDraft(part.draft_id)}</Fragment>
+        if (part.type === 'text') return <RichText key={i} text={live && i === list.length - 1 ? settled(part.text) : part.text} items={items} sources={sources} />
+        if (part.type === 'draft') return <Fragment key={i}>{renderDraft(part.draft_id, message.id)}</Fragment>
         if (part.type === 'searches') {
           return (
             <Looked key={i} label="Searched the web">
