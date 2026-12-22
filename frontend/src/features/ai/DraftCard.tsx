@@ -80,7 +80,7 @@ function NoteFields({ note, onChange, onRemove }: { note: NewNote; onChange: (n:
         {onRemove && <RemoveButton label={`Remove “${note.title}”`} onClick={onRemove} />}
       </div>
       <div className="mt-2 max-h-80 overflow-y-auto rounded-input bg-paper-2 p-4 pb-0 text-sm [scrollbar-width:thin]">
-        <RichText text={note.markdown} items={{}} sources={[]} />
+        <RichText text={note.markdown} items={{}} sources={[]} showAddresses />
       </div>
     </li>
   )

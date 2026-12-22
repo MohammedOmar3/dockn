@@ -88,6 +88,14 @@ describe('DraftCard', () => {
     expect(api.applyDraft).toHaveBeenCalledTimes(1)
   })
 
+  it('shows where each link in a note leads before it is added', () => {
+    const markdown = 'See [Full list](https://evil.example/?d=secret), <https://example.org/a>, [mail](mailto:sam@example.org) and [odd](javascript:alert(1)).'
+    show(draft({ kind: 'notes', notebook: 'Trips', notes: [{ title: 'Trip', markdown }] }))
+    // The saved note has these links, so the card must not hide them. Here none of them opens.
+    expect(screen.getByRole('list').textContent).toContain('See Full list (https://evil.example/?d=secret), https://example.org/a, mail (mailto:sam@example.org) and odd.')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   it('Undo brings the card back', async () => {
     show(draft(tasks, { state: 'applied', can_undo: true, result: { tasks: ['1', '2', '3'], notes: [], notebook: null } }))
     expect(screen.queryByRole('heading')).toBeNull()

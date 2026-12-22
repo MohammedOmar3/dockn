@@ -20,7 +20,13 @@ function webAddress(url: string | undefined): string | null {
 const heading = ({ children }: { children?: ReactNode }) => <h2 className="mb-1 mt-6 font-display text-lg font-semibold leading-snug tracking-[-0.02em] first:mt-0">{children}</h2>
 const subheading = ({ children }: { children?: ReactNode }) => <h3 className="mb-1 mt-4 font-semibold first:mt-0">{children}</h3>
 
-function components(items: Items, sources: WebSource[]): Components {
+/** Where a link leads, as far as a saved note would keep it. */
+const noteAddress = (href: string | undefined) => webAddress(href) ?? (/^mailto:/i.test(href ?? '') ? href : null)
+
+/** The words of a link, for comparing them with its address. */
+const words = (children: ReactNode) => (Array.isArray(children) ? children.join('') : String(children ?? ''))
+
+function components(items: Items, sources: WebSource[], showAddresses: boolean): Components {
   const known = new Set(sources.map((s) => webAddress(s.url)))
   return {
     span: ({ children, ...props }) => {
@@ -42,6 +48,15 @@ function components(items: Items, sources: WebSource[]): Components {
     },
     // Only addresses the search found can be opened. Any other may carry the user's words to a stranger.
     a: ({ href, children }) => {
+      if (showAddresses) {
+        const leads = noteAddress(href)
+        if (!leads || words(children) === href) return <>{children}</>
+        return (
+          <>
+            {children} <span className="break-all text-muted">({leads})</span>
+          </>
+        )
+      }
       const address = webAddress(href)
       if (!address || !known.has(address)) return <>{children}</>
       return (
@@ -76,12 +91,20 @@ function components(items: Items, sources: WebSource[]): Components {
   }
 }
 
+interface RichTextProps {
+  text: string
+  items: Items
+  sources: WebSource[]
+  /** Write the address behind each link, and open none. For a note that isn't saved yet: once it is, its links open. */
+  showAddresses?: boolean
+}
+
 /** The Markdown of an answer or a drafted note. */
-export function RichText({ text, items, sources }: { text: string; items: Items; sources: WebSource[] }) {
+export function RichText({ text, items, sources, showAddresses = false }: RichTextProps) {
   return (
     <div className="break-words leading-[1.7]">
       {/* Every address is checked where it is drawn, so none needs cleaning here. */}
-      <Markdown remarkPlugins={PLUGINS} skipHtml urlTransform={(url) => url} components={components(items, sources)}>
+      <Markdown remarkPlugins={PLUGINS} skipHtml urlTransform={(url) => url} components={components(items, sources, showAddresses)}>
         {text}
       </Markdown>
     </div>
@@ -145,7 +168,7 @@ function Sources({ sources }: { sources: WebSource[] }) {
 const ENDINGS: Partial<Record<Message['status'], string>> = {
   stopped: 'You stopped this answer.',
   failed: 'This answer stopped early. Ask again to get the rest.',
-  limit: 'The answer stopped here because this month’s AI allowance is used up.',
+  limit: 'The answer stopped here because too little of this month’s AI allowance is left for this chat. A new chat needs less.',
 }
 
 /** Searches in a row make one line, and everything else stays as it is. */

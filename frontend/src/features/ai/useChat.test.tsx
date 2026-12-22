@@ -186,4 +186,20 @@ describe('useChat', () => {
     expect(result.current.streaming).toBeNull()
     expect(qc.getQueryData<ChatView>(['ai', 'chat', 'c1'])?.title).not.toBe('Secret')
   })
+
+  it('signing out while a refusal is still arriving brings no chat back', async () => {
+    let body!: ReadableStreamDefaultController<Uint8Array>
+    api.send.mockResolvedValue(new Response(new ReadableStream<Uint8Array>({ start: (c) => void (body = c) }), { status: 401 }))
+    const qc = new QueryClient()
+    qc.setQueryData<ChatView>(['ai', 'chat', 'c1'], aChat({ title: 'Secret' }))
+    const sent = sendMessage(qc, 'c1', 'More')
+    // The refusal has begun, and its words are on their way.
+    await new Promise((r) => setTimeout(r, 20))
+    stopAllRuns()
+    qc.clear()
+    body.enqueue(new TextEncoder().encode('{"error":"Unauthorized"}'))
+    body.close()
+    expect(await sent).toBe(true)
+    expect(qc.getQueryData(['ai', 'chat', 'c1'])).toBeUndefined()
+  })
 })

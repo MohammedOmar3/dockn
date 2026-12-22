@@ -116,7 +116,12 @@ export async function sendMessage(qc: QueryClient, id: string, text: string): Pr
       return refuse(apiErrorMessage(err))
     }
     if (gone()) return true
-    if (!res.ok) return refuse(apiErrorMessage(await responseError(res)))
+    if (!res.ok) {
+      const error = await responseError(res)
+      // Signed out while its words arrived: the next person must not find this chat here.
+      if (gone()) return true
+      return refuse(apiErrorMessage(error))
+    }
     return await listen(qc, id, res, gone)
   } finally {
     if (listeners.get(id) === listener) {

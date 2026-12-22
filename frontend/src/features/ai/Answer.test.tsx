@@ -119,7 +119,8 @@ describe('Answer', () => {
     expect(line('done')).toBe('Half')
     expect(line('stopped')).toContain('You stopped this answer.')
     expect(line('failed')).toContain('This answer stopped early.')
-    expect(line('limit')).toContain('this month’s AI allowance')
+    // A long chat can need more than what is left, so this must not say that the allowance is gone.
+    expect(line('limit')).toContain('too little of this month’s AI allowance is left for this chat')
   })
 
   it('puts drafts where they were made', () => {
