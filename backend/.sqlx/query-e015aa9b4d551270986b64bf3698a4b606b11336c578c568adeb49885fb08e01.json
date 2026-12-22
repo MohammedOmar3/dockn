@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT a.activity_type, a.entity_type, a.entity_id, a.description, a.timestamp,\n               COALESCE(t.title, n.title, w.title) AS title\n        FROM activities a\n        LEFT JOIN tasks t ON a.entity_type = 'task' AND t.id = a.entity_id AND t.user_id = a.user_id\n        LEFT JOIN notes n ON a.entity_type = 'note' AND n.id = a.entity_id AND n.user_id = a.user_id\n        LEFT JOIN whiteboards w ON a.entity_type = 'whiteboard' AND w.id = a.entity_id AND w.user_id = a.user_id\n        WHERE a.user_id = $1 AND a.timestamp >= $2 AND a.timestamp < $3\n        ORDER BY a.timestamp\n        LIMIT 200\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "activity_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "entity_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "entity_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "timestamp",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "title",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "e015aa9b4d551270986b64bf3698a4b606b11336c578c568adeb49885fb08e01"
+}

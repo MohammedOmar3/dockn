@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT b.id, b.name, n.id AS \"note_id?\", n.title AS \"title?\"\n        FROM notebooks b LEFT JOIN notes n ON n.notebook_id = b.id AND n.user_id = b.user_id\n        WHERE b.user_id = $1\n        ORDER BY b.display_order, b.created_at, n.display_order, n.updated_at DESC\n        LIMIT 300\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "note_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "title?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5cdfabe7f57db8ec1201560b95bbd4f6e93dbb968bc79344b7e81d0494bc32fd"
+}

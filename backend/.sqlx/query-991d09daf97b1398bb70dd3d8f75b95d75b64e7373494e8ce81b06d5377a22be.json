@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT role, parts, used FROM ai_messages WHERE chat_id = $1 AND status <> 'running' ORDER BY seq DESC LIMIT 80",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "parts",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "used",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "991d09daf97b1398bb70dd3d8f75b95d75b64e7373494e8ce81b06d5377a22be"
+}

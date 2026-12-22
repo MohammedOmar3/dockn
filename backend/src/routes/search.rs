@@ -41,40 +41,40 @@ fn default_type() -> SearchType {
 }
 
 #[derive(Debug, Serialize)]
-struct SearchResult {
-    tasks: Vec<TaskResult>,
-    notes: Vec<NoteResult>,
-    logs: Vec<LogResult>,
-    boards: Vec<BoardResult>,
+pub struct SearchResult {
+    pub tasks: Vec<TaskResult>,
+    pub notes: Vec<NoteResult>,
+    pub logs: Vec<LogResult>,
+    pub boards: Vec<BoardResult>,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
-struct TaskResult {
-    id: Uuid,
-    title: String,
+pub struct TaskResult {
+    pub id: Uuid,
+    pub title: String,
     #[sqlx(rename = "status")]
-    status: String,
+    pub status: String,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
-struct NoteResult {
-    id: Uuid,
-    title: String,
-    notebook_id: Uuid,
-    content_snippet: String,
+pub struct NoteResult {
+    pub id: Uuid,
+    pub title: String,
+    pub notebook_id: Uuid,
+    pub content_snippet: String,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
-struct BoardResult {
-    id: Uuid,
-    title: String,
+pub struct BoardResult {
+    pub id: Uuid,
+    pub title: String,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
-struct LogResult {
-    id: Uuid,
-    log_date: chrono::NaiveDate,
-    content_snippet: String,
+pub struct LogResult {
+    pub id: Uuid,
+    pub log_date: chrono::NaiveDate,
+    pub content_snippet: String,
 }
 
 /// A `LIKE` pattern that finds `q` literally anywhere, whatever wildcards it contains.
@@ -91,13 +91,31 @@ async fn search(
     if params.q.trim().is_empty() {
         return Err(AppError::BadRequest("Query cannot be empty".to_string()));
     }
+    let wanted = |t: SearchType| params.entity_type == SearchType::All || params.entity_type == t;
+    let kinds = Kinds {
+        tasks: wanted(SearchType::Tasks),
+        notes: wanted(SearchType::Notes),
+        logs: wanted(SearchType::Logs),
+        boards: wanted(SearchType::Boards),
+    };
+    Ok(Json(find(&state.pool, auth.user_id, &params.q, kinds).await?))
+}
 
-    let q = params.q.trim();
+/// What to look through.
+#[derive(Debug, Clone, Copy)]
+pub struct Kinds {
+    pub tasks: bool,
+    pub notes: bool,
+    pub logs: bool,
+    pub boards: bool,
+}
+
+/// Everything of this user that contains `q`.
+pub async fn find(pool: &sqlx::PgPool, user_id: Uuid, q: &str, kinds: Kinds) -> AppResult<SearchResult> {
+    let q = q.trim();
     let pattern = contains_pattern(q);
 
-    let tasks = if params.entity_type == SearchType::All
-        || params.entity_type == SearchType::Tasks
-    {
+    let tasks = if kinds.tasks {
         sqlx::query_as!(
             TaskResult,
             r#"
@@ -107,18 +125,16 @@ async fn search(
             ORDER BY updated_at DESC
             LIMIT 20
             "#,
-            auth.user_id,
+            user_id,
             pattern
         )
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?
     } else {
         vec![]
     };
 
-    let notes = if params.entity_type == SearchType::All
-        || params.entity_type == SearchType::Notes
-    {
+    let notes = if kinds.notes {
         sqlx::query_as!(
             NoteResult,
             r#"
@@ -133,19 +149,17 @@ async fn search(
             ORDER BY (n.title ILIKE $2) DESC, n.updated_at DESC
             LIMIT 20
             "#,
-            auth.user_id,
+            user_id,
             pattern,
             q
         )
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?
     } else {
         vec![]
     };
 
-    let logs = if params.entity_type == SearchType::All
-        || params.entity_type == SearchType::Logs
-    {
+    let logs = if kinds.logs {
         sqlx::query_as!(
             LogResult,
             r#"
@@ -161,32 +175,30 @@ async fn search(
             ORDER BY l.log_date DESC
             LIMIT 10
             "#,
-            auth.user_id,
+            user_id,
             pattern,
             q
         )
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?
     } else {
         vec![]
     };
 
-    let boards = if params.entity_type == SearchType::All
-        || params.entity_type == SearchType::Boards
-    {
+    let boards = if kinds.boards {
         sqlx::query_as!(
             BoardResult,
             "SELECT id, title FROM whiteboards WHERE user_id = $1 AND title ILIKE $2 ORDER BY updated_at DESC LIMIT 10",
-            auth.user_id,
+            user_id,
             pattern
         )
-        .fetch_all(&state.pool)
+        .fetch_all(pool)
         .await?
     } else {
         vec![]
     };
 
-    Ok(Json(SearchResult { tasks, notes, logs, boards }))
+    Ok(SearchResult { tasks, notes, logs, boards })
 }
 
 #[cfg(test)]
