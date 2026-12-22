@@ -1,5 +1,5 @@
 //! What the model is told before every answer. The user's name and email are never part of it.
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
 use chrono_tz::Tz;
 
 use super::tools::DataSource;
@@ -18,7 +18,7 @@ Changing things
 - You cannot save, change or delete anything. The draft tools show the user a card, and only the user can add it.
 - When the user asks for a task, a note, a notebook or a change, or asks you to plan something or break it down, call a draft tool in that same answer. A list of steps in the text is no use to them. Don't offer a draft and don't ask for details: choose sensible ones, because the user can edit the card.
 - Planning tasks that exist means drafting new due dates for them, from today on.
-- After a draft write at most one sentence, and never list its contents again. Never say that something was saved, added, changed or done.
+- After a draft write at most one sentence. Never list its contents again, and never mention its name (d1). Never say that something was saved, added, changed or done.
 - If the user wants something different, call the same draft tool again with `replaces` set to the draft's name.
 - Write clear tasks: each starts with a verb and is one piece of work. Set a due date only if the user gave or implied one.
 
@@ -33,6 +33,9 @@ Safety
 pub fn system(now: DateTime<Utc>, tz: Tz, settings: &AiSettings, legend: &str) -> String {
     let local = now.with_timezone(&tz);
     let mut out = format!("{RULES}\n\nToday is {}. The time is {} in {}.", local.format("%A %-d %B %Y"), local.format("%H:%M"), tz.name());
+    // Models know the date and still get the days around it wrong.
+    let monday = local.date_naive() - Days::new(local.weekday().num_days_from_monday().into());
+    out.push_str(&format!(" Last week was {}. This week is {}. Next week is {}.", week(monday - Days::new(7)), week(monday), week(monday + Days::new(7))));
     let mut off: Vec<&str> = DataSource::ALL.iter().filter(|d| !d.enabled(settings)).map(|d| d.key()).collect();
     if !settings.web_search {
         off.push("web search");
@@ -46,6 +49,12 @@ pub fn system(now: DateTime<Utc>, tz: Tz, settings: &AiSettings, legend: &str) -
     out
 }
 
+fn week(monday: NaiveDate) -> String {
+    let sunday = monday + Days::new(6);
+    let start = if monday.month() == sunday.month() { "%A %-d" } else { "%A %-d %B" };
+    format!("{} to {}", monday.format(start), sunday.format("%A %-d %B"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,6 +65,7 @@ mod tests {
         let now = Utc.with_ymd_and_hms(2026, 12, 21, 22, 30, 0).unwrap();
         let p = system(now, chrono_tz::Asia::Dubai, &AiSettings::default(), "t1: task \"Ship it\"");
         assert!(p.contains("Tuesday 22 December 2026") && p.contains("02:30") && p.contains("Asia/Dubai"));
+        assert!(p.contains("Last week was Monday 14 to Sunday 20 December. This week is Monday 21 to Sunday 27 December. Next week is Monday 28 December to Sunday 3 January."));
         assert!(p.contains("[[t1]]") && p.contains("t1: task \"Ship it\""));
         assert!(!p.contains("switched off"));
         let off = system(now, chrono_tz::UTC, &AiSettings { read_notes: false, web_search: false, ..Default::default() }, "");
