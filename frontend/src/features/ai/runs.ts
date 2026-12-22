@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
+import { notifyManager, type QueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { aiApi, responseError } from '@/api/client'
 import { timezone } from '@/lib/dates'
@@ -6,7 +6,7 @@ import { apiErrorMessage } from '@/lib/errors'
 import { readEvents } from './sse'
 import type { ChatView } from './types'
 
-/** An answer being written, before the server's saved version replaces it. */
+/** An answer being written: what comes on top of the chat as saved so far. */
 export interface Run {
   text: string
   /** What it is doing right now, or null while text arrives. */
@@ -113,7 +113,10 @@ export async function sendMessage(qc: QueryClient, id: string, text: string): Pr
   } finally {
     if (listeners.get(id) === listener) {
       listeners.delete(id)
-      setRun(id, null)
+      // After the page has heard about the saved chat, so the answer never disappears in between.
+      notifyManager.schedule(() => {
+        if (!listeners.has(id)) setRun(id, null)
+      })
     }
     if (!gone()) {
       void qc.invalidateQueries({ queryKey: ['ai', 'home'] })
@@ -139,6 +142,14 @@ async function listen(qc: QueryClient, id: string, res: Response, gone: () => bo
         status = null
         shown += event.delta
         paint.soon()
+      } else if (event.type === 'saved') {
+        shown = ''
+        status = 'Thinking'
+        // Both in one go, or the same text would show twice for a moment.
+        notifyManager.batch(() => {
+          qc.setQueryData(chatKey(id), event.chat)
+          notifyManager.schedule(paint.now)
+        })
       } else if (event.type === 'done') {
         qc.setQueryData(chatKey(id), event.chat)
         return true

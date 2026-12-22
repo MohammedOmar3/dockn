@@ -1,6 +1,6 @@
 import type { AiEvent } from './types'
 
-const KNOWN = ['start', 'status', 'text', 'done', 'error']
+const KNOWN = ['start', 'status', 'text', 'saved', 'done', 'error']
 
 /** The events of a streamed answer. It ends when the server closes the stream, and throws if the connection drops. */
 export async function* readEvents(res: Response): AsyncGenerator<AiEvent> {

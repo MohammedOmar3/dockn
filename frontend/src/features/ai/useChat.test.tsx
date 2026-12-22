@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aChat } from './testData'
@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({ chat: vi.fn(), send: vi.fn(), stop: vi.fn() }))
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<typeof import('@/api/client')>()), aiApi: api }))
 
 import { sendMessage, stopAllRuns, useChat } from './useChat'
+
+notifyManager.setNotifyFunction((notify) => act(notify))
 
 /** An answer that the test sends piece by piece. */
 function stream() {
@@ -64,6 +66,21 @@ describe('useChat', () => {
     await waitFor(() => expect(result.current.streaming).toBeNull())
     expect(result.current.chat).toEqual(saved)
     expect(await sent!).toBe(true)
+    expect(api.chat).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes over what the server saved so far, and shows no text twice', async () => {
+    const answer = stream()
+    api.send.mockResolvedValue(answer.response)
+    const { result } = open('c1')
+    await waitFor(() => expect(result.current.chat).toBeTruthy())
+    act(() => void result.current.send('And today?'))
+    await answer.send('text', { delta: 'Let me look.' })
+    await answer.send('saved', { chat: aChat({ messages: [said('m3', 'user', 'And today?'), said('m4', 'assistant', 'Let me look.', 'running')] }) })
+    await waitFor(() => expect(result.current.streaming).toEqual({ text: '', status: 'Thinking' }))
+    expect(texts(result.current.chat)).toEqual(['And today?', 'Let me look.'])
+    await answer.send('text', { delta: 'Two.' })
+    await waitFor(() => expect(result.current.streaming).toEqual({ text: 'Two.', status: null }))
     expect(api.chat).toHaveBeenCalledTimes(1)
   })
 

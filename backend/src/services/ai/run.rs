@@ -82,6 +82,8 @@ pub enum Event {
     Start { user_message_id: Uuid, message_id: Uuid },
     Status { label: String },
     Text { delta: String },
+    /// The chat as saved so far, after a round of tools. Text that follows comes on top of it.
+    Saved { chat: Box<ChatView> },
     Done { chat: Box<ChatView> },
     Error { code: &'static str, message: &'static str },
 }
@@ -92,6 +94,7 @@ impl Event {
             Event::Start { .. } => "start",
             Event::Status { .. } => "status",
             Event::Text { .. } => "text",
+            Event::Saved { .. } => "saved",
             Event::Done { .. } => "done",
             Event::Error { .. } => "error",
         }
@@ -279,6 +282,10 @@ impl Run {
                 }
             }
             self.save(MessageStatus::Running).await?;
+            if !self.events.is_closed() {
+                let chat = Box::new(chats::view(&self.state.pool, self.user_id, self.chat_id).await?);
+                let _ = self.events.send(Event::Saved { chat });
+            }
         }
         Ok(End::Done)
     }

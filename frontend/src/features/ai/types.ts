@@ -59,6 +59,7 @@ export interface ItemView {
   title: string
   status: TaskStatus | null
   due_date: string | null
+  completed_at: string | null
   notebook_id: string | null
   deleted: boolean
 }
@@ -129,5 +130,7 @@ export type AiEvent =
   | { type: 'start'; user_message_id: string; message_id: string }
   | { type: 'status'; label: string }
   | { type: 'text'; delta: string }
+  /** The chat as saved so far. Text that follows comes on top of it. */
+  | { type: 'saved'; chat: ChatView }
   | { type: 'done'; chat: ChatView }
   | { type: 'error'; code: 'limit' | 'busy' | 'setup' | 'refused' | 'broken'; message: string }

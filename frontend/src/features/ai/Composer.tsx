@@ -14,10 +14,12 @@ interface ComposerProps {
   /** The start page's version, with room for two lines. */
   large?: boolean
   placeholder?: string
+  /** Text to start with, such as a message that could not be sent. */
+  initialText?: string
 }
 
-export function Composer({ onSend, onStop, running, disabled, large, placeholder = 'Reply' }: ComposerProps) {
-  const [text, setText] = useState('')
+export function Composer({ onSend, onStop, running, disabled, large, placeholder = 'Reply', initialText = '' }: ComposerProps) {
+  const [text, setText] = useState(initialText)
   const field = useRef<HTMLTextAreaElement>(null)
 
   // Grows with the text, up to about nine lines.

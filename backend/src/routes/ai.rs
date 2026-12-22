@@ -309,6 +309,13 @@ mod tests {
         assert_eq!(names.first(), Some(&"start"));
         assert_eq!(names.last(), Some(&"done"));
         assert!(got.iter().any(|(n, d)| n == "status" && d["label"] == "Reading your tasks"));
+        // What was read, and the titles of it, come before the text that names them.
+        let at = |name: &str| got.iter().position(|(n, _)| n == name).unwrap();
+        assert!(at("saved") < at("text"));
+        let so_far = &got[at("saved")].1["chat"];
+        assert_eq!(so_far["items"]["t1"]["title"], "Ship the thing");
+        assert_eq!(so_far["messages"][1]["status"], "running");
+        assert_eq!(so_far["messages"][1]["parts"][0]["label"], "Read 1 task");
         let streamed: String = got.iter().filter(|(n, _)| n == "text").map(|(_, d)| d["delta"].as_str().unwrap()).collect();
         assert_eq!(streamed, "You finished [[t1]].");
 

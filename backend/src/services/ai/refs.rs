@@ -2,7 +2,7 @@
 //! only these names: titles are looked up fresh whenever they are shown.
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -122,6 +122,7 @@ pub struct ItemView {
     pub title: String,
     pub status: Option<String>,
     pub due_date: Option<NaiveDate>,
+    pub completed_at: Option<DateTime<Utc>>,
     pub notebook_id: Option<Uuid>,
     pub deleted: bool,
 }
@@ -141,6 +142,7 @@ pub async fn lookup(pool: &PgPool, user_id: Uuid, refs: &Refs, only: Option<&[St
                 title: day.map(|d| d.format("%A %-d %B").to_string()).unwrap_or_default(),
                 status: None,
                 due_date: None,
+                completed_at: None,
                 notebook_id: None,
                 deleted: day.is_none(),
             };
@@ -154,11 +156,11 @@ pub async fn lookup(pool: &PgPool, user_id: Uuid, refs: &Refs, only: Option<&[St
     }
     let rows = sqlx::query!(
         r#"
-        SELECT id AS "id!", title AS "title!", status::TEXT AS "status?", due_date AS "due_date?", NULL::UUID AS "notebook_id?"
+        SELECT id AS "id!", title AS "title!", status::TEXT AS "status?", due_date AS "due_date?", completed_at AS "completed_at?", NULL::UUID AS "notebook_id?"
         FROM tasks WHERE user_id = $1 AND id = ANY($2)
-        UNION ALL SELECT id, title, NULL, NULL, notebook_id FROM notes WHERE user_id = $1 AND id = ANY($2)
-        UNION ALL SELECT id, name, NULL, NULL, NULL FROM notebooks WHERE user_id = $1 AND id = ANY($2)
-        UNION ALL SELECT id, title, NULL, NULL, NULL FROM whiteboards WHERE user_id = $1 AND id = ANY($2)
+        UNION ALL SELECT id, title, NULL, NULL, NULL, notebook_id FROM notes WHERE user_id = $1 AND id = ANY($2)
+        UNION ALL SELECT id, name, NULL, NULL, NULL, NULL FROM notebooks WHERE user_id = $1 AND id = ANY($2)
+        UNION ALL SELECT id, title, NULL, NULL, NULL, NULL FROM whiteboards WHERE user_id = $1 AND id = ANY($2)
         "#,
         user_id,
         &ids
@@ -171,6 +173,7 @@ pub async fn lookup(pool: &PgPool, user_id: Uuid, refs: &Refs, only: Option<&[St
             view.title = row.title.clone();
             view.status = row.status.clone();
             view.due_date = row.due_date;
+            view.completed_at = row.completed_at;
             view.notebook_id = row.notebook_id;
             view.deleted = false;
         }
@@ -233,6 +236,7 @@ mod tests {
         }
         assert_eq!(items["n1"].title, "Boiler");
         assert!(items["n1"].notebook_id.is_some());
+        assert!(items["t1"].completed_at.is_some() && items["n1"].completed_at.is_none());
         assert_eq!(items["w1"].title, "Plan");
         assert_eq!(items["j1"].title, "Monday 21 December");
         assert_eq!(lookup(&pool, me, &refs, Some(&["t1".to_string()])).await.unwrap().len(), 1);
