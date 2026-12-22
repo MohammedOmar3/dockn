@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::tools::DataSource;
 use crate::{error::AppResult, models::ai::AiSettings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -32,14 +33,19 @@ impl ItemKind {
         }
     }
 
-    pub fn readable(self, s: &AiSettings) -> bool {
+    /// Where items of this kind come from. A draft is the chat's own.
+    pub fn source(self) -> Option<DataSource> {
         match self {
-            ItemKind::Task => s.read_tasks,
-            ItemKind::Note | ItemKind::Notebook => s.read_notes,
-            ItemKind::Board => s.read_boards,
-            ItemKind::Day => s.read_journal,
-            ItemKind::Draft => true,
+            ItemKind::Task => Some(DataSource::Tasks),
+            ItemKind::Note | ItemKind::Notebook => Some(DataSource::Notes),
+            ItemKind::Board => Some(DataSource::Boards),
+            ItemKind::Day => Some(DataSource::Journal),
+            ItemKind::Draft => None,
         }
+    }
+
+    pub fn readable(self, s: &AiSettings) -> bool {
+        self.source().map_or(true, |d| d.enabled(s))
     }
 }
 

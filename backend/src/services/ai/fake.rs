@@ -21,6 +21,8 @@ pub enum Reply {
     Hang(Vec<Vec<u8>>),
     Status(u16, Value),
     Json(Value),
+    /// Takes the request and never answers.
+    Silence,
 }
 
 #[derive(Default)]
@@ -108,6 +110,7 @@ async fn complete(State(s): State<Arc<Script>>, Json(body): Json<Value>) -> Resp
         Some(Reply::Hang(chunks)) => sse(Body::from_stream(paced(chunks).chain(stream::pending()))),
         Some(Reply::Status(code, body)) => (StatusCode::from_u16(code).unwrap(), Json(body)).into_response(),
         Some(Reply::Json(body)) => Json(body).into_response(),
+        Some(Reply::Silence) => std::future::pending().await,
         None => (StatusCode::IM_A_TEAPOT, "the script has no more replies").into_response(),
     }
 }

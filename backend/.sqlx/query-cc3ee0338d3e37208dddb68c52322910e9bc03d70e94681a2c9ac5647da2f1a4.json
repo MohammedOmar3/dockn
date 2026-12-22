@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE ai_messages SET parts = $2, used = $3, status = $4 WHERE id = $1",
+  "query": "UPDATE ai_messages SET parts = $2, used = $3, status = $4 WHERE id = $1 AND status = 'running'",
   "describe": {
     "columns": [],
     "parameters": {
@@ -13,5 +13,5 @@
     },
     "nullable": []
   },
-  "hash": "98c0ffc6974db7ebdc943f0fab7c63606f4e767dadabe72518258552ea65aae2"
+  "hash": "cc3ee0338d3e37208dddb68c52322910e9bc03d70e94681a2c9ac5647da2f1a4"
 }

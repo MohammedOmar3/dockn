@@ -133,6 +133,7 @@ async fn list_chats(State(state): State<Arc<AppState>>, auth: AuthUser, Query(qu
 }
 
 async fn get_chat(State(state): State<Arc<AppState>>, auth: AuthUser, Path(id): Path<Uuid>) -> AppResult<Json<ChatView>> {
+    run::give_up_lost(&state, auth.user_id, id).await?;
     Ok(Json(chats::view(&state.pool, auth.user_id, id).await?))
 }
 
@@ -178,7 +179,9 @@ async fn stop(State(state): State<Arc<AppState>>, auth: AuthUser, Path(id): Path
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
-    state.ai.cancel(id);
+    if !state.ai.cancel(id) {
+        run::give_up_lost(&state, auth.user_id, id).await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -460,6 +463,152 @@ mod tests {
         let view = app.call(me, "GET", &format!("/api/ai/chats/{chat}"), Value::Null).await.1;
         assert_eq!(view["messages"][5]["parts"][0]["text"], "Half an ans");
         eventually!(used(&pool).await == 300);
+    }
+
+    #[sqlx::test]
+    async fn an_unknown_cost_counts_in_full(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        // The search answers with something unreadable. It may be billed, so what was set aside stays.
+        let search = || calls(&[("web_search", json!({ "query": "rust release" }))]);
+        let app = App::new(&pool, vec![search(), Reply::Chunks(vec![b"{\"choi".to_vec()]), answer("No luck"), search(), Reply::Status(400, json!({})), answer("No luck")]).await;
+        assert_eq!(say(&app, me, Uuid::new_v4(), "News?").await.last().unwrap().0, "done");
+        assert_eq!(used(&pool).await, 2_000 + 20_000);
+        // This one was refused before it began.
+        assert_eq!(say(&app, me, Uuid::new_v4(), "News?").await.last().unwrap().0, "done");
+        assert_eq!(used(&pool).await, 4_000 + 20_000);
+        // An answer that broke before its first word has no id to ask about.
+        app.fake.push(Reply::Chunks(vec![]));
+        assert_eq!(say(&app, me, Uuid::new_v4(), "Hi").await.last().unwrap().1["code"], "broken");
+        assert!(used(&pool).await > 24_000 + 2_000, "{}", used(&pool).await);
+        let before = used(&pool).await;
+        app.fake.push(Reply::Status(400, json!({})));
+        assert_eq!(say(&app, me, Uuid::new_v4(), "Hi").await.last().unwrap().1["code"], "broken");
+        assert_eq!(used(&pool).await, before);
+    }
+
+    #[sqlx::test]
+    async fn follow_ups_are_left_out_with_the_sources_they_came_from(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        note(&pool, me, "People", "Sam", "Sam moved to Leeds").await;
+        let copy = json!({ "notebook": "People", "notes": [{ "title": "Sam", "markdown": "Lives in Leeds" }] });
+        let app = App::new(&pool, vec![calls(&[("search", json!({ "query": "Sam" }))]), answer("Sam moved to Leeds."), answer("Leeds."), calls(&[("draft_notes", copy)]), answer("Here it is."), answer("I can't say.")]).await;
+        let chat = Uuid::new_v4();
+        for words in ["What does my note about Sam say?", "In one word", "Make that a note"] {
+            assert_eq!(say(&app, me, chat, words).await.last().unwrap().0, "done");
+        }
+        assert_eq!(app.call(me, "PUT", "/api/ai/settings", json!({ "read_notes": false })).await.0, 200);
+        say(&app, me, chat, "Where does Sam live?").await;
+        let sent = app.fake.requests().last().unwrap()["messages"].to_string();
+        assert!(!sent.contains("Leeds"), "{sent}");
+        assert_eq!(sent.matches("[Left out: reading notes is off]").count(), 3);
+    }
+
+    #[sqlx::test]
+    async fn drafted_changes_are_left_out_when_tasks_are_off(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        task(&pool, me, "Call Sam", "todo").await;
+        let change = json!({ "changes": [{ "ref": "t1", "action": "update", "set": { "title": "Call Sam in Leeds" } }] });
+        let app = App::new(&pool, vec![calls(&[("list_tasks", json!({ "match": "open" }))]), answer("One."), calls(&[("draft_task_changes", change)]), answer("Here."), answer("Hm.")]).await;
+        let chat = Uuid::new_v4();
+        say(&app, me, chat, "What is open?").await;
+        // The name outlives the answer that read it, so a draft can use it without reading anything.
+        run(&pool, "DELETE FROM ai_messages WHERE chat_id = $1", chat).await;
+        say(&app, me, chat, "Rename it").await;
+        app.call(me, "PUT", "/api/ai/settings", json!({ "read_tasks": false })).await;
+        say(&app, me, chat, "And now?").await;
+        assert!(!app.fake.requests().last().unwrap()["messages"].to_string().contains("Leeds"));
+    }
+
+    #[sqlx::test]
+    async fn a_lost_answer_does_not_block_its_chat(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        let app = App::new(&pool, vec![answer("Hello again"), Reply::Hang(vec![text("Hm")])]).await;
+        let mut lost = vec![];
+        for _ in 0..3 {
+            let chat = Uuid::new_v4();
+            sqlx::query("INSERT INTO ai_chats (id, user_id, title) VALUES ($1, $2, 'x')").bind(chat).bind(me).execute(&pool).await.unwrap();
+            run(&pool, "INSERT INTO ai_messages (chat_id, role, status) VALUES ($1, 'user', 'done')", chat).await;
+            run(&pool, "INSERT INTO ai_messages (chat_id, role, status) VALUES ($1, 'assistant', 'running')", chat).await;
+            lost.push(format!("/api/ai/chats/{chat}"));
+        }
+        // Another person can't touch it.
+        let other = pro(&pool, "b@example.com").await;
+        assert_eq!(app.call(other, "GET", &lost[0], Value::Null).await.0, 404);
+        assert_eq!(app.call(other, "POST", &format!("{}/messages", lost[0]), message("Hi")).await.0, 404);
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ai_messages WHERE status = 'running'").fetch_one(&pool).await.unwrap();
+        assert_eq!(left, 3);
+
+        assert_eq!(app.call(me, "GET", &lost[0], Value::Null).await.1["messages"][1]["status"], "failed");
+        assert_eq!(app.call(me, "POST", &format!("{}/stop", lost[1]), Value::Null).await.0, 204);
+        assert_eq!(status(&pool).await, "running");
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ai_messages WHERE status = 'running'").fetch_one(&pool).await.unwrap();
+        assert_eq!(left, 1);
+        let res = app.send(Some(me), "POST", &format!("{}/messages", lost[2]), message("Hello?")).await;
+        assert_eq!(res.status(), 200);
+        assert_eq!(events(&body_text(res).await).last().unwrap().0, "done");
+
+        // One that is being written stays as it is.
+        let chat = Uuid::new_v4();
+        let going = app.send(Some(me), "POST", &path(chat), message("Hi")).await;
+        assert_eq!(app.call(me, "GET", &format!("/api/ai/chats/{chat}"), Value::Null).await.1["messages"][1]["status"], "running");
+        app.call(me, "POST", &format!("/api/ai/chats/{chat}/stop"), Value::Null).await;
+        body_text(going).await;
+        assert_eq!(status(&pool).await, "stopped");
+    }
+
+    #[sqlx::test]
+    async fn an_answer_given_up_elsewhere_does_not_come_back(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        let app = App::new(&pool, vec![Reply::Hang(vec![text("Hm")])]).await;
+        let chat = Uuid::new_v4();
+        let going = app.send(Some(me), "POST", &path(chat), message("Hi")).await;
+        // A new version of dockn started next to this one.
+        crate::services::ai::run::recover(&pool).await.unwrap();
+        app.call(me, "POST", &format!("/api/ai/chats/{chat}/stop"), Value::Null).await;
+        body_text(going).await;
+        assert_eq!(status(&pool).await, "failed");
+    }
+
+    #[sqlx::test]
+    async fn saving_waits_for_the_chat_before_it_takes_the_message(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        let app = App::new(&pool, vec![Reply::Hang(vec![text("Hm")])]).await;
+        let chat = Uuid::new_v4();
+        let going = app.send(Some(me), "POST", &path(chat), message("Hi")).await;
+        eventually!(app.fake.requests().len() == 1);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        // The order in which a new message and a deletion take them. The other way round is a deadlock.
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("UPDATE ai_chats SET updated_at = NOW() WHERE id = $1").bind(chat).execute(&mut *tx).await.unwrap();
+        app.call(me, "POST", &format!("/api/ai/chats/{chat}/stop"), Value::Null).await;
+        eventually!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").fetch_one(&pool).await.unwrap() == 1);
+        sqlx::query("SELECT id FROM ai_messages WHERE chat_id = $1 FOR UPDATE NOWAIT").bind(chat).execute(&mut *tx).await.unwrap();
+        tx.commit().await.unwrap();
+        body_text(going).await;
+        assert_eq!(status(&pool).await, "stopped");
+    }
+
+    #[sqlx::test]
+    async fn hanging_up_while_the_message_is_saved_leaves_no_chat_busy(pool: PgPool) {
+        let me = pro(&pool, "a@example.com").await;
+        let app = App::new(&pool, vec![answer("Hi")]).await;
+        // Makes the commit slow enough to hang up during it.
+        for sql in [
+            "CREATE FUNCTION pause() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(0.3); RETURN NULL; END'",
+            "CREATE CONSTRAINT TRIGGER slow AFTER INSERT ON ai_messages DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION pause()",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let to = path(Uuid::new_v4());
+        let committing = async {
+            eventually!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' AND query = 'COMMIT'").fetch_one(&pool).await.unwrap() == 1);
+        };
+        tokio::select! {
+            _ = app.send(Some(me), "POST", &to, message("Hi")) => panic!("it was answered before the page hung up"),
+            _ = committing => {}
+        }
+        eventually!(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM ai_messages").fetch_one(&pool).await.unwrap() == 2);
+        eventually!(status(&pool).await == "done");
     }
 
     #[sqlx::test]

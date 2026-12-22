@@ -12,7 +12,7 @@ pub const ANSWER_TOKENS: u32 = 4096;
 const SEARCH_TOKENS: u32 = 400;
 const MAX_QUERY_CHARS: usize = 200;
 /// No byte for this long means the answer is lost.
-const SILENCE: Duration = Duration::from_secs(60);
+const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 60 });
 const RETRY_AFTER: Duration = Duration::from_millis(800);
 
 #[derive(Clone)]
@@ -68,6 +68,9 @@ pub enum LlmError {
     /// A content filter declined the message.
     Refused,
     Busy,
+    /// Turned down for another reason. Like all of the above, it cost nothing.
+    Rejected,
+    /// It broke after it was sent, so it may have been billed.
     Broken,
 }
 
@@ -131,7 +134,8 @@ impl OpenRouter {
         OpenRouter { http, base_url: base_url.trim_end_matches('/').to_string(), key: key.filter(|k| !k.trim().is_empty()) }
     }
 
-    /// Sends once more after a hiccup. Nothing has been answered yet, so nothing is paid twice.
+    /// Sends once more if OpenRouter was busy or out of reach. Any other trouble may come after the work was
+    /// done and billed, with only the reply lost, so sending again could pay twice.
     async fn send(&self, body: &Value) -> Result<Response, LlmError> {
         let key = self.key.as_deref().ok_or(LlmError::NotConfigured)?;
         let mut tried = false;
@@ -140,7 +144,8 @@ impl OpenRouter {
             let error = match tokio::time::timeout(SILENCE, sent).await {
                 Ok(Ok(res)) if res.status().is_success() => return Ok(res),
                 Ok(Ok(res)) => refusal(res).await,
-                _ => LlmError::Busy,
+                Ok(Err(e)) if e.is_connect() => LlmError::Busy,
+                _ => LlmError::Broken,
             };
             if error != LlmError::Busy || tried {
                 return Err(error);
@@ -245,7 +250,7 @@ async fn refusal(res: Response) -> LlmError {
         429 | 500..=599 => LlmError::Busy,
         code => {
             tracing::error!(status = code, "OpenRouter refused the request");
-            LlmError::Broken
+            LlmError::Rejected
         }
     }
 }
@@ -391,6 +396,13 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_request_that_may_have_been_billed_is_not_sent_again() {
+        let (fake, turn, _) = ask(vec![Reply::Silence, answer("Hello")]).await;
+        assert_eq!(turn.unwrap_err(), LlmError::Broken);
+        assert_eq!(fake.requests().len(), 1);
+    }
+
+    #[tokio::test]
     async fn account_problems_and_refusals_are_told_apart() {
         for code in [401, 402, 403] {
             let (fake, turn, _) = ask(vec![Reply::Status(code, json!({ "error": { "code": code } }))]).await;
@@ -399,6 +411,7 @@ mod tests {
         }
         let flagged = json!({ "error": { "code": 403, "metadata": { "error_type": "content_policy_violation" } } });
         assert_eq!(ask(vec![Reply::Status(403, flagged)]).await.1.unwrap_err(), LlmError::Refused);
+        assert_eq!(ask(vec![Reply::Status(400, json!({}))]).await.1.unwrap_err(), LlmError::Rejected);
         let client = OpenRouter::new("http://127.0.0.1:1", None);
         assert_eq!(client.stream(&request(AiModel::Fast), |_| {}).await.unwrap_err(), LlmError::NotConfigured);
     }

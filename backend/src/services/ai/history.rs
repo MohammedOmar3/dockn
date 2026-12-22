@@ -21,6 +21,8 @@ pub struct History {
     pub messages: Vec<Value>,
     /// What the names in it stand for right now, one a line.
     pub legend: String,
+    /// The sources behind all of it. What is said next may repeat them.
+    pub used: Vec<DataSource>,
 }
 
 struct Draft {
@@ -50,17 +52,23 @@ pub async fn build(pool: &PgPool, user_id: Uuid, chat_id: Uuid, settings: &AiSet
     // Newest first, until it is full. One turn is an answer with the drafts it made.
     let mut turns: Vec<Vec<Value>> = vec![];
     let mut size = 0;
+    let mut used: Vec<DataSource> = vec![];
     for row in rows {
+        let from: Vec<DataSource> = DataSource::ALL.into_iter().filter(|d| row.used.iter().any(|u| u == d.key())).collect();
         let turn = if row.role == "user" {
             vec![json!({ "role": "user", "content": plain_text(&parts(row.parts)) })]
         } else {
-            answer(parts(row.parts), &row.used, settings, &drafts, refs)
+            answer(parts(row.parts), &from, settings, &drafts, refs)
         };
         size += turn.iter().map(weight).sum::<usize>();
         if size > MAX_CHARS && !turns.is_empty() {
             break;
         }
         turns.push(turn);
+        // An answer that is left out tells the model nothing.
+        if from.iter().all(|d| d.enabled(settings)) {
+            used.extend(from);
+        }
     }
     while turns.last().is_some_and(|t| t[0]["role"] != "user") {
         turns.pop();
@@ -78,17 +86,18 @@ pub async fn build(pool: &PgPool, user_id: Uuid, chat_id: Uuid, settings: &AiSet
             found
         })
         .collect();
-    let legend: Vec<String> = lookup(pool, user_id, refs, Some(&names))
-        .await?
+    let known: Vec<_> = lookup(pool, user_id, refs, Some(&names)).await?.into_iter().filter(|(_, item)| item.kind.readable(settings)).collect();
+    used.extend(known.iter().filter_map(|(_, item)| item.kind.source()));
+    let used = DataSource::ALL.into_iter().filter(|d| used.contains(d)).collect();
+    let legend: Vec<String> = known
         .into_iter()
-        .filter(|(_, item)| item.kind.readable(settings))
         .map(|(name, item)| match (item.deleted, &item.status) {
             (true, _) => format!("{name}: deleted"),
             (false, Some(status)) => format!("{name}: {:?} \"{}\", {status}", item.kind, item.title).to_string(),
             (false, None) => format!("{name}: {:?} \"{}\"", item.kind, item.title),
         })
         .collect();
-    Ok(History { messages, legend: legend.join("\n") })
+    Ok(History { messages, legend: legend.join("\n"), used })
 }
 
 fn parts(value: Value) -> Vec<Part> {
@@ -105,9 +114,9 @@ fn weight(message: &Value) -> usize {
     message["content"].as_str().map_or(0, str::len) + args.map(str::len).sum::<usize>()
 }
 
-fn answer(parts: Vec<Part>, used: &[String], settings: &AiSettings, drafts: &HashMap<Uuid, Draft>, refs: &mut Refs) -> Vec<Value> {
+fn answer(parts: Vec<Part>, used: &[DataSource], settings: &AiSettings, drafts: &HashMap<Uuid, Draft>, refs: &mut Refs) -> Vec<Value> {
     // An answer built from notes is notes: with notes off, the model must not see it again.
-    let off: Vec<&str> = DataSource::ALL.iter().filter(|d| !d.enabled(settings) && used.iter().any(|u| u == d.key())).map(|d| d.key()).collect();
+    let off: Vec<&str> = used.iter().filter(|d| !d.enabled(settings)).map(|d| d.key()).collect();
     if !off.is_empty() {
         return vec![json!({ "role": "assistant", "content": format!("[Left out: reading {} is off]", off.join(" and ")) })];
     }
@@ -282,6 +291,22 @@ mod tests {
         assert_eq!(h.messages[2]["tool_call_id"], said["tool_calls"][0]["id"]);
         let state = h.messages[2]["content"].as_str().unwrap();
         assert!(state.contains("d1") && state.contains("added"), "{state}");
+    }
+
+    #[sqlx::test]
+    async fn an_answer_inherits_the_sources_of_what_the_model_sees(pool: PgPool) {
+        let mut chat = Chat::new(pool).await;
+        let plan = task(&chat.pool, chat.me, "Secret plan", "todo").await;
+        chat.refs.name(ItemKind::Task, plan);
+        chat.text("user", "What is in my diary?", &[]).await;
+        chat.text("assistant", "You wrote X", &["journal"]).await;
+        chat.text("user", "And my notes?", &[]).await;
+        chat.text("assistant", "Y, as in [[t1]]", &["notes"]).await;
+        chat.text("user", "Thanks", &[]).await;
+        // t1 comes with its title, so whatever is said next may be about a task.
+        assert_eq!(chat.build(&AiSettings::default()).await.used, [DataSource::Tasks, DataSource::Notes, DataSource::Journal]);
+        // What the model doesn't get to see leaves no trace.
+        assert_eq!(chat.build(&AiSettings { read_notes: false, ..Default::default() }).await.used, [DataSource::Journal]);
     }
 
     #[sqlx::test]

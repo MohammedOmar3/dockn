@@ -41,8 +41,8 @@ const MAX_CALLS: usize = 8;
 const MAX_SEARCHES: usize = 4;
 /// With the history this keeps a request under 100,000 tokens, where the fast model gets five times dearer.
 const MAX_READ: usize = 120_000;
-/// The most one web search costs: 0.007 dollars for the search, the rest for the model around it.
-const SEARCH_MICROS: i64 = 10_000;
+/// More than one web search costs, with the model around it.
+const SEARCH_MICROS: i64 = 20_000;
 const MESSAGES_PER_MINUTE: NonZeroU32 = match NonZeroU32::new(20) {
     Some(n) => n,
     None => unreachable!(),
@@ -53,8 +53,13 @@ const COST_DELAY: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 2
 pub struct AiState {
     client: OpenRouter,
     /// Answers being written, by chat. This holds for one running backend: with two, Stop could miss.
-    runs: DashMap<Uuid, CancellationToken>,
+    runs: DashMap<Uuid, Live>,
     limiter: DefaultKeyedRateLimiter<Uuid>,
+}
+
+struct Live {
+    message_id: Uuid,
+    cancel: CancellationToken,
 }
 
 impl AiState {
@@ -71,7 +76,12 @@ impl AiState {
     }
 
     pub fn cancel(&self, chat_id: Uuid) -> bool {
-        self.runs.get(&chat_id).map(|token| token.cancel()).is_some()
+        self.runs.get(&chat_id).map(|live| live.cancel.cancel()).is_some()
+    }
+
+    /// Only that answer: the chat may have gone on to the next one.
+    fn forget(&self, chat_id: Uuid, message_id: Uuid) {
+        self.runs.remove_if(&chat_id, |_, live| live.message_id == message_id);
     }
 }
 
@@ -114,10 +124,31 @@ pub async fn recover(pool: &PgPool) -> AppResult<()> {
     Ok(())
 }
 
-/// Saves the message and starts the answer.
+/// Marks an answer that nobody is writing any more, so its chat can go on. That happens when the backend is
+/// replaced, or when an ending could not be saved.
+pub async fn give_up_lost(state: &AppState, user_id: Uuid, chat_id: Uuid) -> AppResult<()> {
+    let running = sqlx::query_scalar!(
+        "SELECT m.id FROM ai_messages m JOIN ai_chats c ON c.id = m.chat_id WHERE c.id = $1 AND c.user_id = $2 AND m.status = 'running'",
+        chat_id,
+        user_id
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    // In this order: an answer is in `runs` before anybody can see it here, and leaves only after it is saved.
+    let Some(id) = running.filter(|id| state.ai.runs.get(&chat_id).map_or(true, |live| live.message_id != *id)) else { return Ok(()) };
+    sqlx::query!("UPDATE ai_messages SET status = 'failed' WHERE id = $1 AND status = 'running'", id).execute(&state.pool).await?;
+    Ok(())
+}
+
+/// Saves the message and starts the answer. Both happen even if the page hangs up meanwhile.
 pub async fn start(state: &Arc<AppState>, user_id: Uuid, chat_id: Uuid, text: &str, tz: Tz) -> AppResult<UnboundedReceiver<Event>> {
+    tokio::spawn(begin(state.clone(), user_id, chat_id, text.to_string(), tz)).await.map_err(|e| AppError::Internal(e.into()))?
+}
+
+async fn begin(state: Arc<AppState>, user_id: Uuid, chat_id: Uuid, text: String, tz: Tz) -> AppResult<UnboundedReceiver<Event>> {
+    give_up_lost(&state, user_id, chat_id).await?;
     let mut tx = state.pool.begin().await?;
-    sqlx::query!("INSERT INTO ai_chats (id, user_id, title) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING", chat_id, user_id, title_of(text))
+    sqlx::query!("INSERT INTO ai_chats (id, user_id, title) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING", chat_id, user_id, title_of(&text))
         .execute(&mut *tx)
         .await?;
     // Also locks the chat, so two messages sent at once come one after the other.
@@ -125,7 +156,7 @@ pub async fn start(state: &Arc<AppState>, user_id: Uuid, chat_id: Uuid, text: &s
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(AppError::NotFound)?;
-    let said = json!([Part::Text { text: text.to_string() }]);
+    let said = json!([Part::Text { text }]);
     let user_message_id = sqlx::query_scalar!("INSERT INTO ai_messages (chat_id, role, parts) VALUES ($1, 'user', $2) RETURNING id", chat_id, said)
         .fetch_one(&mut *tx)
         .await?;
@@ -138,9 +169,9 @@ pub async fn start(state: &Arc<AppState>, user_id: Uuid, chat_id: Uuid, text: &s
         })?;
     // Before the commit, so Stop finds the run as soon as anybody can see it.
     let cancel = CancellationToken::new();
-    state.ai.runs.insert(chat_id, cancel.clone());
+    state.ai.runs.insert(chat_id, Live { message_id, cancel: cancel.clone() });
     if let Err(e) = tx.commit().await {
-        state.ai.runs.remove(&chat_id);
+        state.ai.forget(chat_id, message_id);
         return Err(e.into());
     }
 
@@ -162,12 +193,11 @@ pub async fn start(state: &Arc<AppState>, user_id: Uuid, chat_id: Uuid, text: &s
         read_chars: 0,
         searches: 0,
     };
-    let state = state.clone();
     tokio::spawn(async move {
         if tokio::spawn(run.finish()).await.is_err() {
             // It crashed. Without this the chat would stay busy until the next restart.
-            state.ai.runs.remove(&chat_id);
-            let _ = sqlx::query!("UPDATE ai_messages SET status = 'failed' WHERE id = $1", message_id).execute(&state.pool).await;
+            state.ai.forget(chat_id, message_id);
+            let _ = give_up_lost(&state, user_id, chat_id).await;
             let _ = events.send(explain(LlmError::Broken));
         }
     });
@@ -179,7 +209,7 @@ fn explain(error: LlmError) -> Event {
         LlmError::NotConfigured | LlmError::Account => ("setup", "docknAI isn't available right now."),
         LlmError::Refused => ("refused", "The AI company declined this message."),
         LlmError::Busy => ("busy", "The AI is busy. Try again in a minute."),
-        LlmError::Broken => ("broken", "The answer stopped early."),
+        LlmError::Rejected | LlmError::Broken => ("broken", "The answer stopped early."),
     };
     Event::Error { code, message }
 }
@@ -196,6 +226,7 @@ struct Run {
     settings: AiSettings,
     refs: Refs,
     parts: Vec<Part>,
+    /// The sources behind this answer, with those of the earlier answers that the model gets to see.
     used: Vec<DataSource>,
     found: Vec<WebSource>,
     read_chars: usize,
@@ -228,9 +259,9 @@ impl Run {
             End::Limit => MessageStatus::Limit,
             End::Failed(_) => MessageStatus::Failed,
         };
-        // First, because the next message may start as soon as this one is saved.
-        self.state.ai.runs.remove(&self.chat_id);
-        let last = match (self.save(status).await, end) {
+        let saved = self.save(status).await;
+        self.state.ai.forget(self.chat_id, self.message_id);
+        let last = match (saved, end) {
             (Err(e), _) => {
                 tracing::error!(error = %e, "An AI answer could not be saved");
                 explain(LlmError::Broken)
@@ -251,6 +282,7 @@ impl Run {
         let pool = self.state.pool.clone();
         self.settings = chats::settings(&pool, self.user_id).await?;
         let past = history::build(&pool, self.user_id, self.chat_id, &self.settings, &mut self.refs).await?;
+        self.used = past.used;
         let mut messages = vec![json!({ "role": "system", "content": prompt::system(Utc::now(), self.tz, &self.settings, &past.legend) })];
         messages.extend(past.messages);
         let mut request = ChatRequest {
@@ -332,8 +364,8 @@ impl Run {
                 tokio::spawn(settle_later(state, reserved, seen, None));
                 Ok(turn)
             }
-            // Refused before it began, so nothing was billed.
-            Some(Err(error)) if seen.lock().expect("as above").id.is_none() => {
+            // Turned down before it began, so nothing was billed.
+            Some(Err(error)) if error != LlmError::Broken => {
                 usage::settle(&self.state.pool, reserved, Some(0.0)).await?;
                 Err(End::Failed(error))
             }
@@ -371,9 +403,7 @@ impl Run {
         let out = tools::read(&mut ctx, &call.name, &call.arguments).await?;
         self.read_chars += out.json.to_string().len();
         for source in &out.sources {
-            if !self.used.contains(source) {
-                self.used.push(*source);
-            }
+            self.use_source(*source);
         }
         if out.json.get("error").is_none() {
             self.add_read(&out.refs);
@@ -384,6 +414,9 @@ impl Run {
     /// Shows the user a draft. This is as close as the model gets to saving something.
     async fn draft(&mut self, call: &ToolCall) -> AppResult<ToolOutput> {
         self.status("Writing a draft");
+        if call.name == "draft_task_changes" {
+            self.use_source(DataSource::Tasks);
+        }
         let stored = drafts::store(&self.state.pool, self.user_id, self.chat_id, &mut self.refs, &call.name, &call.arguments).await?;
         let draft_id = match stored {
             Ok(id) => id,
@@ -418,9 +451,14 @@ impl Run {
             _ = self.cancel.cancelled() => return Ok(mistake("Stopped")),
             result = self.state.ai.client.web_search(&query) => result,
         };
-        let Ok(result) = result else {
-            usage::settle(&self.state.pool, reserved, Some(0.0)).await?;
-            return Ok(mistake("Web search isn't available right now."));
+        let result = match result {
+            Ok(result) => result,
+            Err(error) => {
+                if error != LlmError::Broken {
+                    usage::settle(&self.state.pool, reserved, Some(0.0)).await?;
+                }
+                return Ok(mistake("Web search isn't available right now."));
+            }
         };
         usage::settle(&self.state.pool, reserved, result.cost).await?;
         let mut hits = vec![];
@@ -436,6 +474,12 @@ impl Run {
             hits.push(json!({ "n": n, "title": hit.title, "url": hit.url, "text": hit.text }));
         }
         Ok(ToolOutput { json: json!({ "results": hits }), ..Default::default() })
+    }
+
+    fn use_source(&mut self, source: DataSource) {
+        if !self.used.contains(&source) {
+            self.used.push(source);
+        }
     }
 
     fn status(&self, label: impl Into<String>) {
@@ -477,12 +521,14 @@ impl Run {
         }
     }
 
-    /// If the chat was deleted meanwhile, this changes nothing.
+    /// If the chat was deleted or the answer given up meanwhile, this changes nothing. Takes the chat first, like
+    /// everything else that needs both, so that nothing waits in a circle.
     async fn save(&self, status: MessageStatus) -> AppResult<()> {
         let used: Vec<String> = self.used.iter().map(|s| s.key().to_string()).collect();
         let mut tx = self.state.pool.begin().await?;
+        sqlx::query!("UPDATE ai_chats SET refs = $2, updated_at = NOW() WHERE id = $1", self.chat_id, json!(self.refs)).execute(&mut *tx).await?;
         sqlx::query!(
-            "UPDATE ai_messages SET parts = $2, used = $3, status = $4 WHERE id = $1",
+            "UPDATE ai_messages SET parts = $2, used = $3, status = $4 WHERE id = $1 AND status = 'running'",
             self.message_id,
             without_nul(json!(self.parts)),
             &used,
@@ -490,7 +536,6 @@ impl Run {
         )
         .execute(&mut *tx)
         .await?;
-        sqlx::query!("UPDATE ai_chats SET refs = $2, updated_at = NOW() WHERE id = $1", self.chat_id, json!(self.refs)).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(())
     }
