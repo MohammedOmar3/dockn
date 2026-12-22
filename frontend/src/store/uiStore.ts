@@ -1,12 +1,10 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 
 interface UIState {
-  // Notes sidebar
+  // What is open in Notes and Whiteboards
   selectedNotebookId: string | null
   selectedNoteId: string | null
-  sidebarOpen: boolean
-
+  selectedBoardId: string | null
 
   // Global search
   searchOpen: boolean
@@ -18,33 +16,29 @@ interface UIState {
   setSelectedNotebook: (id: string | null) => void
   setSelectedNote: (id: string | null) => void
   selectNote: (notebookId: string, noteId: string | null) => void
-  setSidebarOpen: (open: boolean) => void
+  setSelectedBoard: (id: string | null) => void
   setSearchOpen: (open: boolean) => void
   setCaptureOpen: (open: boolean) => void
+  /** Forget everything tied to the signed-in person. */
+  reset: () => void
 }
 
-export const useUIStore = create<UIState>()(
-  persist(
-    (set) => ({
-      selectedNotebookId: null,
-      selectedNoteId: null,
-      sidebarOpen: true,
-      searchOpen: false,
-      captureOpen: false,
+const INITIAL = {
+  selectedNotebookId: null,
+  selectedNoteId: null,
+  selectedBoardId: null,
+  searchOpen: false,
+  captureOpen: false,
+}
 
-      setSelectedNotebook: (id: string | null) =>
-        set({ selectedNotebookId: id, selectedNoteId: null }),
-      setSelectedNote: (id: string | null) => set({ selectedNoteId: id }),
-      selectNote: (notebookId: string, noteId: string | null) =>
-        set({ selectedNotebookId: notebookId, selectedNoteId: noteId }),
-      setSidebarOpen: (open: boolean) => set({ sidebarOpen: open }),
-      setSearchOpen: (open: boolean) => set({ searchOpen: open }),
-      setCaptureOpen: (open: boolean) => set({ captureOpen: open }),
-    }),
-    {
-      name: 'dockn-ui',
-      partialize: (s: UIState) => ({ sidebarOpen: s.sidebarOpen }),
-    },
-  ),
-)
+export const useUIStore = create<UIState>()((set) => ({
+  ...INITIAL,
 
+  setSelectedNotebook: (id) => set({ selectedNotebookId: id, selectedNoteId: null }),
+  setSelectedNote: (id) => set({ selectedNoteId: id }),
+  selectNote: (notebookId, noteId) => set({ selectedNotebookId: notebookId, selectedNoteId: noteId }),
+  setSelectedBoard: (id) => set({ selectedBoardId: id }),
+  setSearchOpen: (open) => set({ searchOpen: open }),
+  setCaptureOpen: (open) => set({ captureOpen: open }),
+  reset: () => set(INITIAL),
+}))

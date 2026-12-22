@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { Image as ImageIcon, Monitor, Moon, Palette, Sun, Upload, UserRound, X } from 'lucide-react'
@@ -6,6 +6,7 @@ import { authApi, MAX_UPLOAD_BYTES, uploadsApi } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Overlay } from '@/components/ui/Modal'
 import { SegmentedControl, ThemeSwatch } from '@/components/ui/kit'
 import { useToast } from '@/components/ui/Toast'
 import { apiErrorMessage } from '@/lib/errors'
@@ -231,7 +232,7 @@ function AccountPane({ onClose }: { onClose: () => void }) {
       </form>
       <form onSubmit={deleteAccount} className="grid max-w-[460px] gap-4 border-t border-rule pt-6">
         <p className="text-sm font-medium">Delete account</p>
-        <p className="text-sm text-ink-2">This removes your tasks, journal, notes, whiteboards and photos for good. Type your email and password to confirm.</p>
+        <p className="text-sm text-ink-2">This closes your account and signs you out on every device. You can’t log in again afterwards. Type your email and password to confirm.</p>
         <Input label="Email" type="email" value={del.email} onChange={(e) => setDel({ ...del, email: e.target.value })} />
         <Input label="Password" type="password" autoComplete="current-password" value={del.password} onChange={(e) => setDel({ ...del, password: e.target.value })} />
         <div>
@@ -247,7 +248,6 @@ export function SettingsDialog() {
   const [params, setParams] = useSearchParams()
   const raw = params.get('settings')
   const tab = (TABS.find((t) => t.id === raw)?.id ?? null) as Tab | null
-  const ref = useRef<HTMLDialogElement>(null)
   const { preview } = useAppearance()
   const [proNote, setProNote] = useState<string | null>(null)
 
@@ -260,34 +260,12 @@ export function SettingsDialog() {
     })
   }
 
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (tab && !d.open) {
-      if (typeof d.showModal === 'function') d.showModal()
-      else d.setAttribute('open', '')
-    }
-    if (!tab && d.open) {
-      if (typeof d.close === 'function') d.close()
-      else d.removeAttribute('open')
-    }
-  }, [tab])
-
   const go = (t: Tab) => setParams((p) => { p.set('settings', t); return p })
 
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="settings-title"
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
-      onClick={(e) => e.target === ref.current && close()}
-      className="m-auto max-h-[min(760px,calc(100dvh-3rem))] w-[min(920px,calc(100%-2rem))] overflow-hidden rounded-window bg-paper p-0 text-ink shadow-float backdrop:bg-[color-mix(in_oklab,var(--color-scrim)_45%,transparent)] backdrop:backdrop-blur-sm focus-visible:outline-none"
-    >
+    <Overlay open={!!tab} onClose={close} labelledBy="settings-title" className="max-w-[920px] sm:h-[min(760px,100%)]">
       {tab && (
-        <div className="grid max-h-[inherit] grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[200px_minmax(0,1fr)] sm:grid-rows-1">
           <div role="tablist" aria-orientation="vertical" className="flex gap-1 overflow-x-auto bg-paper-2 p-3 sm:flex-col sm:p-4">
             <h2 id="settings-title" className="hidden px-2 pb-4 font-display text-lg font-semibold tracking-[-0.02em] sm:block">Settings</h2>
             {TABS.map(({ id, label, icon: Icon }) => (
@@ -304,13 +282,13 @@ export function SettingsDialog() {
               </button>
             ))}
           </div>
-          <div role="tabpanel" className="overflow-y-auto px-6 py-6 sm:px-10">
+          <div role="tabpanel" key={tab} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6 sm:px-10">
             {tab === 'appearance' && <AppearancePane onClose={close} proNote={proNote} setProNote={setProNote} />}
             {tab === 'cover' && <CoverPane onClose={close} />}
             {tab === 'account' && <AccountPane onClose={close} />}
           </div>
         </div>
       )}
-    </dialog>
+    </Overlay>
   )
 }

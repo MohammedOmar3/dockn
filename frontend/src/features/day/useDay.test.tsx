@@ -13,17 +13,44 @@ vi.mock('@/api/client', async (orig) => ({
 
 import { useDay } from './useDay'
 
-const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+const freshWrapper = () => {
+  const qc = new QueryClient()
+  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+}
+const wrapper = freshWrapper()
 
 describe('useDay', () => {
   it('creates the log on first save, then updates it', async () => {
     const { result } = renderHook(() => useDay('2026-12-21'), { wrapper })
     await waitFor(() => expect(result.current.ready).toBe(true))
     const doc = { v: 2 as const, entries: [{ id: 'a', at: '2026-12-21T09:00:00.000Z', type: 'photo' as const, uploadId: 'u1', caption: '' }] }
-    await act(async () => { await result.current.saveNow(doc) })
+    await act(async () => { await result.current.saveNow(() => doc) })
     expect(create).toHaveBeenCalledWith({ log_date: '2026-12-21', content: doc })
-    await act(async () => { await result.current.saveNow({ ...doc, entries: [] }) })
+    await act(async () => { await result.current.saveNow((d) => ({ ...d, entries: [] })) })
     expect(update).toHaveBeenCalledWith('log-1', { content: { ...doc, entries: [] } })
     expect(result.current.status).toBe('saved')
+  })
+
+  it('shows what was just written when the day is opened again', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } })
+    const shared = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    const first = renderHook(() => useDay('2026-12-20'), { wrapper: shared })
+    await waitFor(() => expect(first.result.current.ready).toBe(true))
+    const entry = { id: 'a', at: '2026-12-20T09:00:00.000Z', type: 'text' as const, doc: { type: 'doc' } }
+    act(() => first.result.current.change((d) => ({ ...d, entries: [entry] })))
+    first.unmount()
+    const second = renderHook(() => useDay('2026-12-20'), { wrapper: shared })
+    await waitFor(() => expect(second.result.current.ready).toBe(true))
+    expect(second.result.current.doc?.entries).toEqual([entry])
+  })
+
+  it('keeps typing that is still waiting to save when a photo is added', async () => {
+    const { result } = renderHook(() => useDay('2026-12-19'), { wrapper: freshWrapper() })
+    await waitFor(() => expect(result.current.ready).toBe(true))
+    const text = { id: 't', at: '2026-12-19T09:00:00.000Z', type: 'text' as const, doc: { type: 'doc' } }
+    const photo = { id: 'p', at: '2026-12-19T09:01:00.000Z', type: 'photo' as const, uploadId: 'u', caption: '' }
+    act(() => result.current.change((d) => ({ ...d, entries: [...d.entries, text] })))
+    await act(async () => { await result.current.saveNow((d) => ({ ...d, entries: [...d.entries, photo] })) })
+    expect(create).toHaveBeenLastCalledWith({ log_date: '2026-12-19', content: { v: 2, entries: [text, photo] } })
   })
 })

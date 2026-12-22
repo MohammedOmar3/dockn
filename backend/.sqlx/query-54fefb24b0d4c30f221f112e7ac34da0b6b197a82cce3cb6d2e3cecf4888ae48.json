@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT a.id AS \"id!\", a.user_id AS \"user_id!\", a.activity_type AS \"activity_type!\",\n               a.entity_id AS \"entity_id?\", a.entity_type AS \"entity_type!\",\n               CASE WHEN n.id IS NOT NULL THEN 'Note: ' || n.title\n                    WHEN w.id IS NOT NULL THEN 'Whiteboard: ' || w.title\n                    ELSE a.description END AS \"description!\",\n               a.timestamp AS \"timestamp!\"\n        FROM activities a\n        LEFT JOIN notes n ON a.entity_type = 'note' AND n.id = a.entity_id\n        LEFT JOIN whiteboards w ON a.entity_type = 'whiteboard' AND w.id = a.entity_id\n        WHERE a.user_id = $1 AND a.timestamp >= $2 AND a.timestamp < $3\n          AND (a.entity_type NOT IN ('note', 'whiteboard') OR n.id IS NOT NULL OR w.id IS NOT NULL)\n        ORDER BY a.timestamp\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "activity_type!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "entity_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "entity_type!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "description!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "timestamp!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "54fefb24b0d4c30f221f112e7ac34da0b6b197a82cce3cb6d2e3cecf4888ae48"
+}

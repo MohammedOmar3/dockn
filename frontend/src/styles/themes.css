@@ -1,40 +1,40 @@
 /* Generated themes: a theme is a place (photograph) or a sky (gradient), plus the accent taken from it.
    Mode, theme and cover are independent: [data-mode] on html, [data-theme] on html, [data-cover] on html. */
 :root { --sky-dusk: radial-gradient(90% 55% at 50% 78%, oklch(84% 0.14 70) 0%, oklch(70% 0.18 45) 18%, oklch(52% 0.17 28) 38%, oklch(34% 0.1 20) 58%, transparent 80%), radial-gradient(70% 50% at 15% 15%, oklch(36% 0.07 235) 0%, transparent 70%), linear-gradient(180deg, oklch(17% 0.03 245) 0%, oklch(24% 0.05 245) 50%, oklch(32% 0.08 25) 100%); }
-:root { --wallpaper: url("/themes/wp-lyngen.jpg"); --wallpaper-pos: 55% 40%; --cover: var(--wallpaper); --cover-pos: var(--wallpaper-pos); --color-accent: oklch(55% 0.13 160); --color-accent-ink: oklch(98.5% 0.01 160); --color-focus: oklch(50% 0.15 160); --color-accent-text: oklch(47% 0.13 160); }
+:root { --wallpaper: url("/themes/wp-lyngen.jpg"); --wallpaper-soft: url("/themes/wp-lyngen-sm.jpg"); --wallpaper-pos: 55% 40%; --cover: var(--wallpaper); --cover-pos: var(--wallpaper-pos); --color-accent: oklch(53% 0.13 160); --color-accent-ink: oklch(98.5% 0.01 160); --color-focus: oklch(48% 0.15 160); --color-accent-text: oklch(47% 0.13 160); }
 [data-mode="dark"] { --color-accent: oklch(82% 0.13 160); --color-accent-ink: oklch(20% 0.04 160); --color-focus: oklch(84% 0.15 160); --color-accent-text: oklch(82% 0.13 160); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode]) { --color-accent: oklch(82% 0.13 160); --color-accent-ink: oklch(20% 0.04 160); --color-focus: oklch(84% 0.15 160); --color-accent-text: oklch(82% 0.13 160); } }
-[data-theme="baikal"] { --wallpaper: url("/themes/wp-baikal.jpg"); --wallpaper-pos: 50% 55%; --color-accent: oklch(52% 0.1 230); --color-accent-ink: oklch(98.5% 0.01 230); --color-focus: oklch(47% 0.12 230); --color-accent-text: oklch(47% 0.1 230); }
+[data-theme="baikal"] { --wallpaper: url("/themes/wp-baikal.jpg"); --wallpaper-soft: url("/themes/wp-baikal-sm.jpg"); --wallpaper-pos: 50% 55%; --color-accent: oklch(52% 0.1 230); --color-accent-ink: oklch(98.5% 0.01 230); --color-focus: oklch(47% 0.12 230); --color-accent-text: oklch(47% 0.1 230); }
 [data-mode="dark"][data-theme="baikal"] { --color-accent: oklch(82% 0.09 225); --color-accent-ink: oklch(20% 0.04 225); --color-focus: oklch(84% 0.11 225); --color-accent-text: oklch(82% 0.09 225); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="baikal"] { --color-accent: oklch(82% 0.09 225); --color-accent-ink: oklch(20% 0.04 225); --color-focus: oklch(84% 0.11 225); --color-accent-text: oklch(82% 0.09 225); } }
-[data-theme="brofjorden"] { --wallpaper: url("/themes/wp-brofjorden.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(70% 0.15 62); --color-accent-ink: oklch(20% 0.04 62); --color-focus: oklch(65% 0.17 62); --color-accent-text: oklch(47% 0.13 62); }
+[data-theme="brofjorden"] { --wallpaper: url("/themes/wp-brofjorden.jpg"); --wallpaper-soft: url("/themes/wp-brofjorden-sm.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(70% 0.15 62); --color-accent-ink: oklch(20% 0.04 62); --color-focus: oklch(65% 0.17 62); --color-accent-text: oklch(47% 0.13 62); }
 [data-mode="dark"][data-theme="brofjorden"] { --color-accent: oklch(78% 0.13 64); --color-accent-ink: oklch(20% 0.04 64); --color-focus: oklch(80% 0.15 64); --color-accent-text: oklch(82% 0.13 64); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="brofjorden"] { --color-accent: oklch(78% 0.13 64); --color-accent-ink: oklch(20% 0.04 64); --color-focus: oklch(80% 0.15 64); --color-accent-text: oklch(82% 0.13 64); } }
-[data-theme="trossachs"] { --wallpaper: url("/themes/wp-trossachs.jpg"); --wallpaper-pos: 50% 45%; --color-accent: oklch(58% 0.14 40); --color-accent-ink: oklch(98.5% 0.01 40); --color-focus: oklch(53% 0.16 40); --color-accent-text: oklch(47% 0.13 40); }
+[data-theme="trossachs"] { --wallpaper: url("/themes/wp-trossachs.jpg"); --wallpaper-soft: url("/themes/wp-trossachs-sm.jpg"); --wallpaper-pos: 50% 45%; --color-accent: oklch(55% 0.14 40); --color-accent-ink: oklch(98.5% 0.01 40); --color-focus: oklch(50% 0.16 40); --color-accent-text: oklch(47% 0.13 40); }
 [data-mode="dark"][data-theme="trossachs"] { --color-accent: oklch(78% 0.11 42); --color-accent-ink: oklch(20% 0.04 42); --color-focus: oklch(80% 0.13 42); --color-accent-text: oklch(82% 0.11 42); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="trossachs"] { --color-accent: oklch(78% 0.11 42); --color-accent-ink: oklch(20% 0.04 42); --color-focus: oklch(80% 0.13 42); --color-accent-text: oklch(82% 0.11 42); } }
-[data-theme="gurudongmar"] { --wallpaper: url("/themes/wp-gurudongmar.jpg"); --wallpaper-pos: 50% 40%; --color-accent: oklch(50% 0.16 255); --color-accent-ink: oklch(98.5% 0.01 255); --color-focus: oklch(45% 0.18 255); --color-accent-text: oklch(47% 0.13 255); }
+[data-theme="gurudongmar"] { --wallpaper: url("/themes/wp-gurudongmar.jpg"); --wallpaper-soft: url("/themes/wp-gurudongmar-sm.jpg"); --wallpaper-pos: 50% 40%; --color-accent: oklch(50% 0.16 255); --color-accent-ink: oklch(98.5% 0.01 255); --color-focus: oklch(45% 0.18 255); --color-accent-text: oklch(47% 0.13 255); }
 [data-mode="dark"][data-theme="gurudongmar"] { --color-accent: oklch(74% 0.13 250); --color-accent-ink: oklch(20% 0.04 250); --color-focus: oklch(76% 0.15 250); --color-accent-text: oklch(82% 0.13 250); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="gurudongmar"] { --color-accent: oklch(74% 0.13 250); --color-accent-ink: oklch(20% 0.04 250); --color-focus: oklch(76% 0.15 250); --color-accent-text: oklch(82% 0.13 250); } }
-[data-theme="herbert"] { --wallpaper: url("/themes/wp-herbert.jpg"); --wallpaper-pos: 50% 55%; --color-accent: oklch(52% 0.1 165); --color-accent-ink: oklch(98.5% 0.01 165); --color-focus: oklch(47% 0.12 165); --color-accent-text: oklch(47% 0.1 165); }
+[data-theme="herbert"] { --wallpaper: url("/themes/wp-herbert.jpg"); --wallpaper-soft: url("/themes/wp-herbert-sm.jpg"); --wallpaper-pos: 50% 55%; --color-accent: oklch(52% 0.1 165); --color-accent-ink: oklch(98.5% 0.01 165); --color-focus: oklch(47% 0.12 165); --color-accent-text: oklch(47% 0.1 165); }
 [data-mode="dark"][data-theme="herbert"] { --color-accent: oklch(80% 0.1 165); --color-accent-ink: oklch(20% 0.04 165); --color-focus: oklch(82% 0.12 165); --color-accent-text: oklch(82% 0.1 165); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="herbert"] { --color-accent: oklch(80% 0.1 165); --color-accent-ink: oklch(20% 0.04 165); --color-focus: oklch(82% 0.12 165); --color-accent-text: oklch(82% 0.1 165); } }
-[data-theme="dusk"] { --wallpaper: var(--sky-dusk); --wallpaper-pos: 50% 50%; --color-accent: oklch(68% 0.16 45); --color-accent-ink: oklch(20% 0.04 45); --color-focus: oklch(63% 0.18 45); --color-accent-text: oklch(47% 0.13 45); }
+[data-theme="dusk"] { --wallpaper: var(--sky-dusk); --wallpaper-soft: var(--sky-dusk); --wallpaper-pos: 50% 50%; --color-accent: oklch(68% 0.16 45); --color-accent-ink: oklch(20% 0.04 45); --color-focus: oklch(63% 0.18 45); --color-accent-text: oklch(47% 0.13 45); }
 [data-mode="dark"][data-theme="dusk"] { --color-accent: oklch(76% 0.14 50); --color-accent-ink: oklch(20% 0.04 50); --color-focus: oklch(78% 0.16 50); --color-accent-text: oklch(82% 0.13 50); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="dusk"] { --color-accent: oklch(76% 0.14 50); --color-accent-ink: oklch(20% 0.04 50); --color-focus: oklch(78% 0.16 50); --color-accent-text: oklch(82% 0.13 50); } }
-[data-theme="dawn"] { --wallpaper: url("/themes/sky-dawn.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(60% 0.14 25); --color-accent-ink: oklch(98.5% 0.01 25); --color-focus: oklch(55% 0.16 25); --color-accent-text: oklch(47% 0.13 25); }
+[data-theme="dawn"] { --wallpaper: url("/themes/sky-dawn.jpg"); --wallpaper-soft: url("/themes/sky-dawn-sm.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(56% 0.14 25); --color-accent-ink: oklch(98.5% 0.01 25); --color-focus: oklch(51% 0.16 25); --color-accent-text: oklch(47% 0.13 25); }
 [data-mode="dark"][data-theme="dawn"] { --color-accent: oklch(78% 0.11 30); --color-accent-ink: oklch(20% 0.04 30); --color-focus: oklch(80% 0.13 30); --color-accent-text: oklch(82% 0.11 30); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="dawn"] { --color-accent: oklch(78% 0.11 30); --color-accent-ink: oklch(20% 0.04 30); --color-focus: oklch(80% 0.13 30); --color-accent-text: oklch(82% 0.11 30); } }
-[data-theme="golden"] { --wallpaper: url("/themes/sky-golden.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(72% 0.15 70); --color-accent-ink: oklch(20% 0.04 70); --color-focus: oklch(67% 0.17 70); --color-accent-text: oklch(47% 0.13 70); }
+[data-theme="golden"] { --wallpaper: url("/themes/sky-golden.jpg"); --wallpaper-soft: url("/themes/sky-golden-sm.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(72% 0.15 70); --color-accent-ink: oklch(20% 0.04 70); --color-focus: oklch(67% 0.17 70); --color-accent-text: oklch(47% 0.13 70); }
 [data-mode="dark"][data-theme="golden"] { --color-accent: oklch(80% 0.14 75); --color-accent-ink: oklch(20% 0.04 75); --color-focus: oklch(82% 0.16 75); --color-accent-text: oklch(82% 0.13 75); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="golden"] { --color-accent: oklch(80% 0.14 75); --color-accent-ink: oklch(20% 0.04 75); --color-focus: oklch(82% 0.16 75); --color-accent-text: oklch(82% 0.13 75); } }
-[data-theme="bluehour"] { --wallpaper: url("/themes/sky-bluehour.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(50% 0.14 255); --color-accent-ink: oklch(98.5% 0.01 255); --color-focus: oklch(45% 0.16 255); --color-accent-text: oklch(47% 0.13 255); }
+[data-theme="bluehour"] { --wallpaper: url("/themes/sky-bluehour.jpg"); --wallpaper-soft: url("/themes/sky-bluehour-sm.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(50% 0.14 255); --color-accent-ink: oklch(98.5% 0.01 255); --color-focus: oklch(45% 0.16 255); --color-accent-text: oklch(47% 0.13 255); }
 [data-mode="dark"][data-theme="bluehour"] { --color-accent: oklch(76% 0.11 250); --color-accent-ink: oklch(20% 0.04 250); --color-focus: oklch(78% 0.13 250); --color-accent-text: oklch(82% 0.11 250); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="bluehour"] { --color-accent: oklch(76% 0.11 250); --color-accent-ink: oklch(20% 0.04 250); --color-focus: oklch(78% 0.13 250); --color-accent-text: oklch(82% 0.11 250); } }
-[data-theme="ember"] { --wallpaper: url("/themes/sky-ember.jpg"); --wallpaper-pos: 30% 70%; --color-accent: oklch(56% 0.18 32); --color-accent-ink: oklch(98.5% 0.01 32); --color-focus: oklch(51% 0.2 32); --color-accent-text: oklch(47% 0.13 32); }
+[data-theme="ember"] { --wallpaper: url("/themes/sky-ember.jpg"); --wallpaper-soft: url("/themes/sky-ember-sm.jpg"); --wallpaper-pos: 30% 70%; --color-accent: oklch(56% 0.18 32); --color-accent-ink: oklch(98.5% 0.01 32); --color-focus: oklch(51% 0.2 32); --color-accent-text: oklch(47% 0.13 32); }
 [data-mode="dark"][data-theme="ember"] { --color-accent: oklch(72% 0.15 38); --color-accent-ink: oklch(20% 0.04 38); --color-focus: oklch(74% 0.17 38); --color-accent-text: oklch(82% 0.13 38); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="ember"] { --color-accent: oklch(72% 0.15 38); --color-accent-ink: oklch(20% 0.04 38); --color-focus: oklch(74% 0.17 38); --color-accent-text: oklch(82% 0.13 38); } }
-[data-theme="fog"] { --wallpaper: url("/themes/sky-fog.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(50% 0.07 150); --color-accent-ink: oklch(98.5% 0.01 150); --color-focus: oklch(45% 0.09 150); --color-accent-text: oklch(47% 0.07 150); }
+[data-theme="fog"] { --wallpaper: url("/themes/sky-fog.jpg"); --wallpaper-soft: url("/themes/sky-fog-sm.jpg"); --wallpaper-pos: 50% 50%; --color-accent: oklch(50% 0.07 150); --color-accent-ink: oklch(98.5% 0.01 150); --color-focus: oklch(45% 0.09 150); --color-accent-text: oklch(47% 0.07 150); }
 [data-mode="dark"][data-theme="fog"] { --color-accent: oklch(80% 0.07 150); --color-accent-ink: oklch(20% 0.04 150); --color-focus: oklch(82% 0.09 150); --color-accent-text: oklch(82% 0.07 150); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode])[data-theme="fog"] { --color-accent: oklch(80% 0.07 150); --color-accent-ink: oklch(20% 0.04 150); --color-focus: oklch(82% 0.09 150); --color-accent-text: oklch(82% 0.07 150); } }
 [data-cover="lyngen"] { --cover: url("/themes/wp-lyngen.jpg"); --cover-pos: 55% 40%; }
@@ -49,15 +49,15 @@
 [data-cover="bluehour"] { --cover: url("/themes/sky-bluehour.jpg"); --cover-pos: 50% 50%; }
 [data-cover="ember"] { --cover: url("/themes/sky-ember.jpg"); --cover-pos: 30% 70%; }
 [data-cover="fog"] { --cover: url("/themes/sky-fog.jpg"); --cover-pos: 50% 50%; }
-.wp-lyngen { --wp: url("/themes/wp-lyngen.jpg"); --wp-pos: 55% 40%; }
-.wp-baikal { --wp: url("/themes/wp-baikal.jpg"); --wp-pos: 50% 55%; }
-.wp-brofjorden { --wp: url("/themes/wp-brofjorden.jpg"); --wp-pos: 50% 50%; }
-.wp-trossachs { --wp: url("/themes/wp-trossachs.jpg"); --wp-pos: 50% 45%; }
-.wp-gurudongmar { --wp: url("/themes/wp-gurudongmar.jpg"); --wp-pos: 50% 40%; }
-.wp-herbert { --wp: url("/themes/wp-herbert.jpg"); --wp-pos: 50% 55%; }
+.wp-lyngen { --wp: url("/themes/wp-lyngen-sm.jpg"); --wp-pos: 55% 40%; }
+.wp-baikal { --wp: url("/themes/wp-baikal-sm.jpg"); --wp-pos: 50% 55%; }
+.wp-brofjorden { --wp: url("/themes/wp-brofjorden-sm.jpg"); --wp-pos: 50% 50%; }
+.wp-trossachs { --wp: url("/themes/wp-trossachs-sm.jpg"); --wp-pos: 50% 45%; }
+.wp-gurudongmar { --wp: url("/themes/wp-gurudongmar-sm.jpg"); --wp-pos: 50% 40%; }
+.wp-herbert { --wp: url("/themes/wp-herbert-sm.jpg"); --wp-pos: 50% 55%; }
 .wp-dusk { --wp: var(--sky-dusk); --wp-pos: 50% 50%; }
-.wp-dawn { --wp: url("/themes/sky-dawn.jpg"); --wp-pos: 50% 50%; }
-.wp-golden { --wp: url("/themes/sky-golden.jpg"); --wp-pos: 50% 50%; }
-.wp-bluehour { --wp: url("/themes/sky-bluehour.jpg"); --wp-pos: 50% 50%; }
-.wp-ember { --wp: url("/themes/sky-ember.jpg"); --wp-pos: 30% 70%; }
-.wp-fog { --wp: url("/themes/sky-fog.jpg"); --wp-pos: 50% 50%; }
+.wp-dawn { --wp: url("/themes/sky-dawn-sm.jpg"); --wp-pos: 50% 50%; }
+.wp-golden { --wp: url("/themes/sky-golden-sm.jpg"); --wp-pos: 50% 50%; }
+.wp-bluehour { --wp: url("/themes/sky-bluehour-sm.jpg"); --wp-pos: 50% 50%; }
+.wp-ember { --wp: url("/themes/sky-ember-sm.jpg"); --wp-pos: 30% 70%; }
+.wp-fog { --wp: url("/themes/sky-fog-sm.jpg"); --wp-pos: 50% 50%; }

@@ -1,23 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Image as ImageIcon, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Image as ImageIcon, Plus, Trash2 } from 'lucide-react'
 import type { JSONContent } from '@tiptap/react'
-import { MAX_UPLOAD_BYTES, notebooksApi, notesApi, tasksApi, uploadsApi, whiteboardsApi } from '@/api/client'
-import type { Notebook, Task } from '@/types'
-import { addDays, todayString } from '@/lib/dates'
+import { ApiError, MAX_UPLOAD_BYTES, notebooksApi, notesApi, tasksApi, uploadsApi, whiteboardsApi } from '@/api/client'
+import type { DayResponse, Notebook, Task } from '@/types'
+import { addDays, dayHref, dayLabel, todayString } from '@/lib/dates'
 import { apiErrorMessage } from '@/lib/errors'
 import { prepareImage } from '@/lib/images'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
+import { ConfirmModal } from '@/components/ui/Modal'
 import { ErrorState, Kbd, Skeleton } from '@/components/ui/kit'
 import { useUIStore } from '@/store/uiStore'
 import { getTheme } from '@/themes/registry'
 import { useAppearance } from '@/themes/ThemeProvider'
-import { APPEND_WINDOW_MS, isEmptyDoc, newId, type DayDoc, type Entry } from './entries'
+import { isEmptyDoc, newId, trimDoc, type Entry } from './entries'
 import { buildTimeline } from './timeline'
 import { useDay } from './useDay'
-import { ActivityCard, PhotoEntryView, PlanEntry, WeekStrip, dayHref, dayLabel, summarize } from './DayParts'
+import { ActivityCard, PhotoEntryView, PlanEntry, WeekStrip, summarize } from './DayParts'
 import { TextEntryEditor, type SlashKind } from './TextEntryEditor'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
@@ -49,7 +50,17 @@ function Row({ time, accent, children }: { time: string | null; accent?: boolean
 
 export function DayPage() {
   const params = useParams()
-  const today = todayString()
+  // Left open past midnight, Today moves on to the new day.
+  const [today, setToday] = useState(() => todayString())
+  useEffect(() => {
+    const check = () => setToday(todayString())
+    const t = window.setInterval(check, 30_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
   const date = params.date ?? today
   if (params.date === today) return <Navigate to="/today" replace />
   if (params.date && !/^\d{4}-\d{2}-\d{2}$/.test(params.date)) return <Navigate to="/today" replace />
@@ -62,9 +73,9 @@ function Day({ date }: { date: string }) {
   const qc = useQueryClient()
   const toast = useToast()
   const { theme, cover } = useAppearance()
-  const { setCaptureOpen, selectNote } = useUIStore()
+  const { setCaptureOpen, selectNote, setSelectedBoard } = useUIStore()
   const [, setParams] = useSearchParams()
-  const { query, day, doc, ready, status, change, saveNow, retry, refresh } = useDay(date)
+  const { query, day, doc, version, ready, status, change, saveNow, retry, refresh } = useDay(date)
   const fileInput = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -76,7 +87,7 @@ function Day({ date }: { date: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isEditable(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open], [role="dialog"]')) return
+      if (isEditable(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role="dialog"]')) return
       if (e.key === 'ArrowLeft') navigate(dayHref(addDays(date, -1)))
       if (e.key === 'ArrowRight') navigate(dayHref(addDays(date, 1)))
     }
@@ -89,33 +100,48 @@ function Day({ date }: { date: string }) {
     [doc, day, isToday],
   )
 
-  // The entry being written now: the last text entry, if it is recent enough to continue.
-  // Today: the last text entry while it is recent. Other days: the entry this visit started.
+  // The entry being written at the end of the page. It is saved as it is typed; finishing it (Enter)
+  // hands it to the timeline and empties the writer for the next one.
   const [draftId, setDraftId] = useState<string | null>(null)
-  const last = doc?.entries.at(-1)
-  const recentId = isToday && last?.type === 'text' && now - Date.parse(last.at) <= APPEND_WINDOW_MS ? last.id : null
-  const activeId = isToday ? recentId : draftId
-  const activeEntry = (doc?.entries.find((e) => e.id === activeId && e.type === 'text') as Extract<Entry, { type: 'text' }> | undefined) ?? null
-  // When the active entry closes, start the writer afresh so it doesn't repeat that entry.
-  const [writerGen, setWriterGen] = useState(0)
-  const prevActive = useRef(activeId)
-  useEffect(() => {
-    if (prevActive.current && !activeId) setWriterGen((g) => g + 1)
-    prevActive.current = activeId
-  }, [activeId])
-
-  const setEntry = (id: string, patch: Partial<Entry>) => {
-    if (!doc) return
-    change({ v: 2, entries: doc.entries.map((e) => (e.id === id ? ({ ...e, ...patch } as Entry) : e)) })
+  const draftRef = useRef<string | null>(null)
+  const draft = doc?.entries.find((e) => e.id === draftId)
+  const setDraft = (id: string | null) => {
+    draftRef.current = id
+    setDraftId(id)
   }
 
+  const setEntry = (id: string, patch: Partial<Entry>) =>
+    change((d) => ({ v: 2, entries: d.entries.map((e) => (e.id === id ? ({ ...e, ...patch } as Entry) : e)) }))
+  const dropEntry = (id: string) => change((d) => ({ v: 2, entries: d.entries.filter((e) => e.id !== id) }))
+
   const onDraft = (json: JSONContent) => {
-    if (!doc) return
-    if (activeEntry) return setEntry(activeEntry.id, { doc: json })
+    const id = draftRef.current
+    if (isEmptyDoc(json)) {
+      if (id) {
+        setDraft(null)
+        dropEntry(id)
+      }
+      return
+    }
+    if (id) return setEntry(id, { doc: json })
+    const next = newId()
+    setDraft(next)
+    change((d) => ({ v: 2, entries: [...d.entries, { id: next, at: entryTime(date), type: 'text', doc: json }] }))
+  }
+
+  const finishDraft = (json: JSONContent) => {
     if (isEmptyDoc(json)) return
-    const id = newId()
-    if (!isToday) setDraftId(id)
-    change({ v: 2, entries: [...doc.entries, { id, at: entryTime(date), type: 'text', doc: json }] })
+    onDraft(trimDoc(json))
+    setDraft(null)
+  }
+
+  const removeEntry = (entry: Entry) => {
+    const at = doc?.entries.findIndex((e) => e.id === entry.id) ?? -1
+    dropEntry(entry.id)
+    toast.success('Entry deleted.', {
+      label: 'Undo',
+      onClick: () => change((d) => ({ v: 2, entries: [...d.entries.slice(0, at), entry, ...d.entries.slice(at)] })),
+    })
   }
 
   const afterChange = () => {
@@ -136,14 +162,17 @@ function Day({ date }: { date: string }) {
 
   const toggle = async (t: Task) => {
     const next = t.status === 'done' ? 'todo' : 'done'
+    // Tick it at once; the reload afterwards settles any difference.
+    qc.setQueryData<DayResponse>(['day', date], (d) => d && { ...d, plan: d.plan.map((x) => (x.id === t.id ? { ...x, status: next } : x)) })
     try {
       await tasksApi.update(t.id, { status: next })
       afterChange()
       toast.success(next === 'done' ? 'Marked done.' : 'Marked not done.', {
         label: 'Undo',
-        onClick: () => void tasksApi.update(t.id, { status: t.status }).then(afterChange),
+        onClick: () => void tasksApi.update(t.id, { status: t.status }).then(afterChange, (err) => toast.error(apiErrorMessage(err))),
       })
     } catch (err) {
+      void refresh()
       toast.error(apiErrorMessage(err))
     }
   }
@@ -157,7 +186,7 @@ function Day({ date }: { date: string }) {
       toast.success(action === 'bring_in' ? `Brought ${n === 1 ? 'it' : `${n} tasks`} into today.` : `Let ${n === 1 ? 'it' : `${n} tasks`} go. ${n === 1 ? 'It’s' : 'They’re'} still in Tasks.`, {
         label: 'Undo',
         onClick: () =>
-          void Promise.all(tasks.map((t) => tasksApi.update(t.id, t.due_date ? { due_date: t.due_date } : { clear_due_date: true }))).then(afterChange),
+          void Promise.all(tasks.map((t) => tasksApi.update(t.id, t.due_date ? { due_date: t.due_date } : { clear_due_date: true }))).then(afterChange, (err) => toast.error(apiErrorMessage(err))),
       })
     } catch (err) {
       toast.error(apiErrorMessage(err))
@@ -174,6 +203,7 @@ function Day({ date }: { date: string }) {
         const note = await notesApi.create({ notebook_id: book.id, title })
         afterChange()
         void qc.invalidateQueries({ queryKey: ['notebooks'] })
+        void qc.invalidateQueries({ queryKey: ['notes', book.id] })
         toast.success(`Note created in ${book.name}.`, {
           label: 'Open',
           onClick: () => {
@@ -183,9 +213,16 @@ function Day({ date }: { date: string }) {
         })
       }
       if (kind === 'board') {
-        await whiteboardsApi.create({ title })
+        const board = await whiteboardsApi.create({ title })
         afterChange()
-        toast.success('Whiteboard created.', { label: 'Open', onClick: () => navigate('/whiteboards') })
+        void qc.invalidateQueries({ queryKey: ['whiteboards'] })
+        toast.success('Whiteboard created.', {
+          label: 'Open',
+          onClick: () => {
+            setSelectedBoard(board.id)
+            navigate('/whiteboards')
+          },
+        })
       }
     } catch (err) {
       toast.error(apiErrorMessage(err))
@@ -200,8 +237,7 @@ function Day({ date }: { date: string }) {
       const ready = await prepareImage(file)
       if (ready.size > MAX_UPLOAD_BYTES) return toast.error('That photo is over 15 MB.')
       const up = await uploadsApi.upload(ready, 'journal')
-      const next: DayDoc = { v: 2, entries: [...doc.entries, { id: newId(), at: entryTime(date), type: 'photo', uploadId: up.id, caption: '' }] }
-      await saveNow(next)
+      await saveNow((d) => ({ v: 2, entries: [...d.entries, { id: newId(), at: entryTime(date), type: 'photo', uploadId: up.id, caption: '' }] }))
       void refresh()
       toast.success('Photo added.')
     } catch (err) {
@@ -212,15 +248,38 @@ function Day({ date }: { date: string }) {
     }
   }
 
-  const removePhoto = async (id: string, uploadId: string) => {
-    if (!doc) return
-    const before = doc
-    await saveNow({ v: 2, entries: doc.entries.filter((e) => e.id !== id) })
+  const [photoToRemove, setPhotoToRemove] = useState<Extract<Entry, { type: 'photo' }> | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const removePhoto = async () => {
+    if (!photoToRemove) return
+    const { id, uploadId } = photoToRemove
+    setRemoving(true)
     try {
-      await uploadsApi.delete(uploadId)
+      // A photo already gone from storage can still leave the page.
+      await uploadsApi.delete(uploadId).catch((err) => {
+        if (!(err instanceof ApiError && err.status === 404)) throw err
+      })
+      await saveNow((d) => ({ v: 2, entries: d.entries.filter((e) => e.id !== id) }))
+      setPhotoToRemove(null)
       toast.success('Photo removed.')
     } catch (err) {
-      await saveNow(before)
+      toast.error(apiErrorMessage(err))
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  const openActivity = async (kind: 'note' | 'board', id: string) => {
+    if (kind === 'board') {
+      setSelectedBoard(id)
+      navigate('/whiteboards')
+      return
+    }
+    try {
+      const note = await notesApi.get(id)
+      selectNote(note.notebook_id, note.id)
+      navigate('/notes')
+    } catch (err) {
       toast.error(apiErrorMessage(err))
     }
   }
@@ -239,7 +298,7 @@ function Day({ date }: { date: string }) {
     <div className="relative">
       <input ref={fileInput} type="file" accept={ACCEPT} className="hidden" onChange={(e) => void addPhoto(e.target.files?.[0])} />
 
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-2 px-4 py-3 lg:px-6">
+      <div className="pointer-events-none sticky top-0 z-30 -mb-[60px] flex items-center gap-2 px-4 py-3 lg:px-6 [&>button]:pointer-events-auto">
         <Button variant="glass" size="icon" aria-label="Previous day" onClick={() => navigate(dayHref(addDays(date, -1)))}>
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -253,7 +312,7 @@ function Day({ date }: { date: string }) {
         )}
         <span className="flex-1" />
         {saved && (
-          <span role="status" className="rounded-full bg-[color-mix(in_oklab,var(--color-scrim)_40%,transparent)] px-2 py-1 text-xs text-on-photo backdrop-blur">
+          <span role="status" className="rounded-full bg-[color-mix(in_oklab,var(--color-scrim)_60%,transparent)] px-2 py-1 text-xs text-on-photo">
             {saved}
           </span>
         )}
@@ -266,20 +325,20 @@ function Day({ date }: { date: string }) {
           <ImageIcon className="h-4 w-4" aria-hidden="true" />
           Change cover
         </Button>
-        <Button variant="primary" onClick={() => setCaptureOpen(true)}>
+        <Button variant="primary" className="hidden lg:inline-flex" onClick={() => setCaptureOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Capture <Kbd>C</Kbd>
         </Button>
       </div>
 
-      <figure className="relative m-0 -mb-[140px] h-[300px] bg-[image:var(--cover)] bg-cover bg-[position:var(--cover-pos)] [mask-image:linear-gradient(180deg,var(--mask-full)_0%,var(--mask-full)_42%,var(--mask-45)_70%,var(--mask-16)_90%,transparent_100%)]">
-        <figcaption className="absolute right-4 top-16 rounded-full bg-[color-mix(in_oklab,var(--color-scrim)_40%,transparent)] px-2 py-1 text-xs text-on-photo backdrop-blur lg:right-6">{coverName}</figcaption>
+      <figure className="relative m-0 -mb-[140px] h-[260px] bg-[image:var(--cover)] bg-cover bg-[position:var(--cover-pos)] sm:h-[300px] [mask-image:linear-gradient(180deg,var(--mask-full)_0%,var(--mask-full)_42%,var(--mask-45)_70%,var(--mask-16)_90%,transparent_100%)]">
+        <figcaption className="hidden sm:block absolute right-4 top-16 rounded-full bg-[color-mix(in_oklab,var(--color-scrim)_40%,transparent)] px-2 py-1 text-xs text-on-photo lg:right-6">{coverName}</figcaption>
       </figure>
 
       <article className="relative z-10 mx-auto w-full max-w-[860px] px-4 pb-36 lg:px-10" aria-labelledby="day-title">
-        <header className="mb-10 grid grid-cols-[56px_minmax(0,1fr)] lg:grid-cols-[80px_minmax(0,1fr)]">
+        <header className="mb-8 grid grid-cols-[56px_minmax(0,1fr)] lg:grid-cols-[80px_minmax(0,1fr)]">
           <div className="col-start-2">
-            <h1 id="day-title" className="font-display text-4xl font-semibold leading-[1.05] tracking-[-0.03em]">
+            <h1 id="day-title" className="font-display text-3xl font-semibold sm:text-4xl leading-[1.05] tracking-[-0.03em]">
               {dayLabel(date)}
             </h1>
             <p className="mt-2 text-sm text-ink-2">{ready ? summarize(counts, isToday) : '\u00a0'}</p>
@@ -303,7 +362,7 @@ function Day({ date }: { date: string }) {
         {ready && doc && day && (
           <>
             {items.map((item) => {
-              if (item.key === activeId) return null
+              if (item.key === draftId) return null
               switch (item.kind) {
                 case 'plan':
                   return (
@@ -313,26 +372,37 @@ function Day({ date }: { date: string }) {
                   )
                 case 'text':
                   return (
-                    <Row key={item.key} time={clock(item.at)}>
-                      <TextEntryEditor
-                        content={item.entry.doc}
-                        onChange={(json) => setEntry(item.entry.id, { doc: json })}
-                        onCommand={(k, t) => void command(k, t)}
-                        onPhoto={() => fileInput.current?.click()}
-                      />
+                    <Row key={`${item.key}-${version}`} time={clock(item.at)}>
+                      <div
+                        className="group flex items-start gap-1"
+                        onBlur={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget) && isEmptyDoc(item.entry.doc)) dropEntry(item.entry.id)
+                        }}
+                      >
+                        <TextEntryEditor
+                          content={item.entry.doc}
+                          onChange={(json) => setEntry(item.entry.id, { doc: json })}
+                          onCommand={(k, t) => void command(k, t)}
+                          onPhoto={() => fileInput.current?.click()}
+                          onSubmit={() => (document.activeElement as HTMLElement | null)?.blur()}
+                        />
+                        <button type="button" aria-label="Delete entry" onClick={() => removeEntry(item.entry)} className="reveal -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-input text-muted hover:bg-paper-2 hover:text-error">
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </Row>
                   )
                 case 'photo':
                   return (
                     <Row key={item.key} time={clock(item.at)}>
-                      <PhotoEntryView entry={item.entry} onCaption={(caption) => setEntry(item.entry.id, { caption })} onRemove={() => void removePhoto(item.entry.id, item.entry.uploadId)} />
+                      <PhotoEntryView entry={item.entry} onCaption={(caption) => setEntry(item.entry.id, { caption })} onRemove={() => setPhotoToRemove(item.entry)} />
                     </Row>
                   )
                 case 'note':
                 case 'board':
                   return (
                     <Row key={item.key} time={clock(item.at)}>
-                      <ActivityCard kind={item.kind} title={item.title} created={item.created} />
+                      <ActivityCard kind={item.kind} title={item.title} created={item.created} onOpen={() => void openActivity(item.kind, item.entityId)} />
                     </Row>
                   )
                 case 'now':
@@ -340,12 +410,13 @@ function Day({ date }: { date: string }) {
               }
             })}
 
-            <Row time={isToday ? clock(activeEntry?.at ?? new Date(now).toISOString()) : null} accent>
+            <Row time={isToday ? clock(draft?.at ?? new Date(now).toISOString()) : null} accent>
               <div className="border-l-2 border-accent pl-3">
                 <TextEntryEditor
-                  key={`writer-${writerGen}`}
-                  content={activeEntry?.doc ?? null}
-                  placeholder={isToday ? 'Keep writing, or type / for a task, note, board or photo.' : 'Write about this day, or type / for more.'}
+                  content={null}
+                  placeholder={isToday ? 'Write something, or type / for a task, note, board or photo.' : 'Write about this day, or type / for more.'}
+                  writer
+                  onSubmit={finishDraft}
                   onChange={onDraft}
                   onCommand={(k, t) => void command(k, t)}
                   onPhoto={() => fileInput.current?.click()}
@@ -356,6 +427,16 @@ function Day({ date }: { date: string }) {
           </>
         )}
       </article>
+
+      <ConfirmModal
+        open={!!photoToRemove}
+        onClose={() => setPhotoToRemove(null)}
+        title="Remove this photo?"
+        body="It will be deleted from dockn for good."
+        action="Remove photo"
+        busy={removing}
+        onConfirm={() => void removePhoto()}
+      />
     </div>
   )
 }

@@ -114,13 +114,22 @@ async fn get_day(
     .fetch_all(&state.pool)
     .await?;
 
+    // Notes and whiteboards show their current title, and drop out once deleted.
     let activity = sqlx::query_as!(
         Activity,
         r#"
-        SELECT id, user_id, activity_type, entity_id, entity_type, description, timestamp
-        FROM activities
-        WHERE user_id = $1 AND timestamp >= $2 AND timestamp < $3
-        ORDER BY timestamp
+        SELECT a.id AS "id!", a.user_id AS "user_id!", a.activity_type AS "activity_type!",
+               a.entity_id AS "entity_id?", a.entity_type AS "entity_type!",
+               CASE WHEN n.id IS NOT NULL THEN 'Note: ' || n.title
+                    WHEN w.id IS NOT NULL THEN 'Whiteboard: ' || w.title
+                    ELSE a.description END AS "description!",
+               a.timestamp AS "timestamp!"
+        FROM activities a
+        LEFT JOIN notes n ON a.entity_type = 'note' AND n.id = a.entity_id
+        LEFT JOIN whiteboards w ON a.entity_type = 'whiteboard' AND w.id = a.entity_id
+        WHERE a.user_id = $1 AND a.timestamp >= $2 AND a.timestamp < $3
+          AND (a.entity_type NOT IN ('note', 'whiteboard') OR n.id IS NOT NULL OR w.id IS NOT NULL)
+        ORDER BY a.timestamp
         "#,
         auth.user_id,
         start,

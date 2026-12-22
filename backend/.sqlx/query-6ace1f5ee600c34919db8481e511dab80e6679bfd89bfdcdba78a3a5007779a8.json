@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT n.id, n.title, n.notebook_id,\n                   SUBSTRING(t.body FROM GREATEST(POSITION(LOWER($3) IN LOWER(t.body)) - 40, 1) FOR 150) AS \"content_snippet!\"\n            FROM notes n\n            CROSS JOIN LATERAL (\n                SELECT COALESCE(STRING_AGG(v #>> '{}', ' '), '') AS body\n                FROM jsonb_path_query(n.content, 'strict $.** ? (@.type() == \"object\" && exists(@.text)).text', '{}', TRUE) AS v\n            ) t\n            WHERE n.user_id = $1 AND (n.title ILIKE $2 OR t.body ILIKE $2)\n            ORDER BY (n.title ILIKE $2) DESC, n.updated_at DESC\n            LIMIT 20\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "notebook_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "content_snippet!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "6ace1f5ee600c34919db8481e511dab80e6679bfd89bfdcdba78a3a5007779a8"
+}

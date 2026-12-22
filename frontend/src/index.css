@@ -16,9 +16,6 @@
     scrollbar-width: thin;
     scrollbar-color: var(--color-rule) transparent;
   }
-  .dark * {
-    scrollbar-color: var(--color-rule) transparent;
-  }
   *::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -30,12 +27,21 @@
     background-color: var(--color-rule);
     border-radius: 3px;
   }
-  .dark *::-webkit-scrollbar-thumb {
-    background-color: var(--color-rule);
-  }
 }
 
 @layer utilities {
+  /* Row actions: revealed on hover or focus with a mouse, always there on touch screens. */
+  @media (hover: hover) {
+    .reveal {
+      opacity: 0;
+      transition: opacity 120ms ease-out;
+    }
+    .group:hover .reveal,
+    .group:focus-within .reveal,
+    .reveal:focus-visible {
+      opacity: 1;
+    }
+  }
   .animate-slide-up {
     animation: slideUp 0.2s ease-out;
   }

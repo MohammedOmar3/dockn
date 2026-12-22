@@ -1,11 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, ArrowRight } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
-import { createPortal } from 'react-dom'
+import { FileText, ListChecks, MessageSquare, NotebookPen, PenTool, Search, SquareCheck, Sun } from 'lucide-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
 import { searchApi } from '@/api/client'
 import { useUIStore } from '@/store/uiStore'
+import { dayHref, dayLabel } from '@/lib/dates'
+import { Kbd } from '@/components/ui/kit'
+import { Overlay } from '@/components/ui/Modal'
 import type { SearchResults } from '@/types'
+
+const PAGES = [
+  { label: 'Today', to: '/today', icon: Sun },
+  { label: 'Tasks', to: '/tasks', icon: ListChecks },
+  { label: 'Journal', to: '/journal', icon: NotebookPen },
+  { label: 'Notes', to: '/notes', icon: FileText },
+  { label: 'Whiteboards', to: '/whiteboards', icon: PenTool },
+  { label: 'Ask', to: '/chat', icon: MessageSquare },
+]
+
+interface Hit {
+  key: string
+  group: string
+  title: string
+  detail?: string
+  icon: typeof Sun
+  open: () => void
+}
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -16,141 +37,151 @@ function useDebounce<T>(value: T, delay: number): T {
   return debounced
 }
 
-export function SearchModal() {
-  const { searchOpen, setSearchOpen, selectNote } = useUIStore()
-  const [query, setQuery] = useState('')
-  const navigate = useNavigate()
-  const debouncedQuery = useDebounce(query, 300)
+/** The text with every match of the query marked. */
+function Marked({ text, query }: { text: string; query: string }) {
+  const parts: ReactNode[] = []
+  const lower = text.toLowerCase()
+  const q = query.toLowerCase()
+  let from = 0
+  for (let at = q ? lower.indexOf(q) : -1; at !== -1; at = lower.indexOf(q, from)) {
+    parts.push(text.slice(from, at), <mark key={at} className="bg-transparent font-semibold text-accent-text">{text.slice(at, at + q.length)}</mark>)
+    from = at + q.length
+  }
+  return <>{parts}{text.slice(from)}</>
+}
 
-  const { data } = useQuery<SearchResults>({
-    queryKey: ['search', debouncedQuery],
-    queryFn: () => searchApi.search(debouncedQuery),
-    enabled: debouncedQuery.trim().length >= 2,
-    staleTime: 30_000,
+export function SearchModal() {
+  const { searchOpen, setSearchOpen, selectNote, setSelectedBoard } = useUIStore()
+  const [query, setQuery] = useState('')
+  const [index, setIndex] = useState(0)
+  const listRef = useRef<HTMLUListElement>(null)
+  const navigate = useNavigate()
+  const typed = query.trim()
+  const debounced = useDebounce(typed, 200)
+  const searching = typed.length >= 2
+
+  const { data, isError, isFetching } = useQuery<SearchResults>({
+    queryKey: ['search', debounced],
+    queryFn: () => searchApi.search(debounced),
+    enabled: searchOpen && debounced.length >= 2,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
   })
+  const settled = !isFetching && debounced === typed
 
   useEffect(() => {
-    if (!searchOpen) {
-      setQuery('')
-    }
+    if (!searchOpen) setQuery('')
   }, [searchOpen])
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setSearchOpen(!searchOpen)
       }
-      if (e.key === 'Escape' && searchOpen) {
-        setSearchOpen(false)
-      }
     }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   }, [searchOpen, setSearchOpen])
 
-  if (!searchOpen) return null
+  const hits = useMemo<Hit[]>(() => {
+    const pages = PAGES.filter((p) => !typed || p.label.toLowerCase().startsWith(typed.toLowerCase())).map((p) => ({ key: p.to, group: 'Go to', title: p.label, icon: p.icon, open: () => navigate(p.to) }))
+    if (!searching || !data) return pages
+    return [
+      ...pages,
+      ...(data.tasks ?? []).map((t) => ({ key: t.id, group: 'Tasks', title: t.title, detail: t.status === 'done' ? 'Done' : undefined, icon: SquareCheck, open: () => navigate(`/tasks?task=${t.id}`) })),
+      ...(data.notes ?? []).map((n) => ({
+        key: n.id,
+        group: 'Notes',
+        title: n.title,
+        detail: n.content_snippet,
+        icon: FileText,
+        open: () => {
+          selectNote(n.notebook_id, n.id)
+          navigate('/notes')
+        },
+      })),
+      ...(data.logs ?? []).map((l) => ({ key: l.id, group: 'Journal', title: dayLabel(l.log_date), detail: l.content_snippet, icon: NotebookPen, open: () => navigate(dayHref(l.log_date)) })),
+      ...(data.boards ?? []).map((b) => ({
+        key: b.id,
+        group: 'Whiteboards',
+        title: b.title,
+        icon: PenTool,
+        open: () => {
+          setSelectedBoard(b.id)
+          navigate('/whiteboards')
+        },
+      })),
+    ]
+  }, [data, typed, searching, navigate, selectNote, setSelectedBoard])
 
-  const hasResults =
-    data && (data.tasks.length > 0 || data.notes.length > 0 || data.logs.length > 0)
+  useEffect(() => setIndex(0), [typed])
+  const current = Math.min(index, Math.max(hits.length - 1, 0))
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [current])
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] p-4">
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={() => setSearchOpen(false)}
-      />
-      <div className="relative z-10 w-full max-w-xl bg-paper rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200">
-          <Search size={16} className="text-gray-400 shrink-0" />
-          <input
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search tasks, notes, logs…"
-            className="flex-1 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
-          />
-          <kbd className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
-            Esc
-          </kbd>
-        </div>
+  const choose = (hit: Hit | undefined) => {
+    if (!hit) return
+    setSearchOpen(false)
+    hit.open()
+  }
 
-        {debouncedQuery.length >= 2 && (
-          <div className="max-h-80 overflow-y-auto divide-y divide-gray-100">
-            {!hasResults && (
-              <p className="text-sm text-gray-500 text-center py-8">No results found</p>
-            )}
-            {data && data.tasks.length > 0 && (
-              <section className="py-2">
-                <p className="px-4 py-1 text-xs font-semibold text-gray-400">
-                  Tasks
-                </p>
-                {data.tasks.map((task) => (
-                  <button
-                    key={task.id}
-                    onClick={() => {
-                      navigate('/tasks')
-                      setSearchOpen(false)
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 text-left"
-                  >
-                    <span className="flex-1 truncate text-gray-900">
-                      {task.title}
-                    </span>
-                    <ArrowRight size={14} className="text-gray-400 shrink-0" />
-                  </button>
-                ))}
-              </section>
-            )}
-            {data && data.notes.length > 0 && (
-              <section className="py-2">
-                <p className="px-4 py-1 text-xs font-semibold text-gray-400">
-                  Notes
-                </p>
-                {data.notes.map((note) => (
-                  <button
-                    key={note.id}
-                    onClick={() => {
-                      selectNote(note.notebook_id, note.id)
-                      navigate('/notes')
-                      setSearchOpen(false)
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 text-left"
-                  >
-                    <span className="flex-1 truncate text-gray-900">
-                      {note.title}
-                    </span>
-                    <ArrowRight size={14} className="text-gray-400 shrink-0" />
-                  </button>
-                ))}
-              </section>
-            )}
-            {data && data.logs.length > 0 && (
-              <section className="py-2">
-                <p className="px-4 py-1 text-xs font-semibold text-gray-400">
-                  Logs
-                </p>
-                {data.logs.map((log: { id: string; log_date: string; content_snippet: string }) => (
-                  <button
-                    key={log.id}
-                    onClick={() => {
-                      navigate('/logs')
-                      setSearchOpen(false)
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 text-left"
-                  >
-                    <span className="flex-1 truncate text-gray-900">
-                      {log.log_date}
-                    </span>
-                    <ArrowRight size={14} className="text-gray-400 shrink-0" />
-                  </button>
-                ))}
-              </section>
-            )}
-          </div>
-        )}
+  return (
+    <Overlay open={searchOpen} onClose={() => setSearchOpen(false)} label="Search" align="top" className="max-w-xl">
+      <div className="flex shrink-0 items-center gap-3 border-b border-rule px-4">
+        <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+        <input
+          autoFocus
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="search-results"
+          aria-activedescendant={hits[current] ? `hit-${hits[current].key}` : undefined}
+          aria-label="Search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              if (hits.length) setIndex((current + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length)
+            } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              choose(hits[current])
+            }
+          }}
+          placeholder="Search tasks, notes, journal and boards"
+          className="min-h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+        />
+        <span className="hidden text-muted sm:block"><Kbd>Esc</Kbd></span>
       </div>
-    </div>,
-    document.body,
+      <ul ref={listRef} id="search-results" role="listbox" aria-label="Results" className="m-0 min-h-0 max-h-[min(420px,60dvh)] list-none overflow-y-auto overscroll-contain p-2">
+        {hits.map((hit, i) => (
+          <li key={hit.key} role="presentation">
+            {hit.group !== hits[i - 1]?.group && <p className="px-3 pb-1 pt-3 text-xs text-muted">{hit.group}</p>}
+            <button
+              type="button"
+              role="option"
+              id={`hit-${hit.key}`}
+              aria-selected={i === current}
+              tabIndex={-1}
+              onMouseMove={() => i !== current && setIndex(i)}
+              onClick={() => choose(hit)}
+              className={clsx('flex min-h-10 w-full items-center gap-3 rounded-input px-3 py-2 text-left text-sm', i === current && 'bg-paper-3')}
+            >
+              <hit.icon className="h-4 w-4 shrink-0 text-ink-2" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate"><Marked text={hit.title} query={typed} /></span>
+                {hit.detail && <span className="block truncate text-xs text-muted"><Marked text={hit.detail} query={typed} /></span>}
+              </span>
+            </button>
+          </li>
+        ))}
+        {searching && hits.length === 0 && (
+          <li className="px-3 py-8 text-center text-sm text-ink-2" role="status">
+            {isError ? 'Couldn’t search just now. Try again in a moment.' : settled ? `Nothing matches “${typed}”.` : 'Searching…'}
+          </li>
+        )}
+      </ul>
+    </Overlay>
   )
 }

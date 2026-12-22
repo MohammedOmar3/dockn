@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT l.id, l.log_date,\n                   SUBSTRING(t.body FROM GREATEST(POSITION(LOWER($3) IN LOWER(t.body)) - 40, 1) FOR 150) AS \"content_snippet!\"\n            FROM daily_logs l\n            CROSS JOIN LATERAL (\n                SELECT CASE WHEN jsonb_typeof(l.content) = 'string' THEN l.content #>> '{}'\n                       ELSE COALESCE(STRING_AGG(v #>> '{}', ' '), '') END AS body\n                FROM jsonb_path_query(l.content, 'strict $.** ? (@.type() == \"object\" && (exists(@.text) || exists(@.caption))).keyvalue() ? (@.key == \"text\" || @.key == \"caption\").value', '{}', TRUE) AS v\n            ) t\n            WHERE l.user_id = $1 AND t.body ILIKE $2\n            ORDER BY l.log_date DESC\n            LIMIT 10\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "log_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "content_snippet!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "349a9f9d93f865059177453651598e2d86675035e8133b732d0b574b99a9ef7b"
+}

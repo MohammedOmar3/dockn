@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { NavLink, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Book, FileText, ListChecks, LogOut, Menu, MessageSquare, NotebookPen, PenTool, Search, Settings, SunMoon, Sun, X } from 'lucide-react'
+import { Book, FileText, ListChecks, LogOut, Menu, MessageSquare, NotebookPen, PenTool, Plus, Search, Settings, SunMoon, Sun, X } from 'lucide-react'
 import { notebooksApi } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
 import { useUIStore } from '@/store/uiStore'
@@ -10,6 +10,8 @@ import { useAppearance } from '@/themes/ThemeProvider'
 import { SearchModal } from '@/components/ui/SearchModal'
 import { CaptureModal } from '@/components/ui/CaptureModal'
 import { Kbd } from '@/components/ui/kit'
+import { useDialog } from '@/components/ui/useDialog'
+import { MOD_KEY } from '@/lib/platform'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 
 const NAV = [
@@ -46,16 +48,19 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </NavLink>
       <button
         type="button"
-        onClick={() => setSearchOpen(true)}
+        onClick={() => {
+          onNavigate?.()
+          setSearchOpen(true)
+        }}
         className="mb-3 flex min-h-9 w-full items-center gap-2 whitespace-nowrap rounded-input border border-[color-mix(in_oklab,var(--color-ink)_18%,transparent)] bg-[color-mix(in_oklab,var(--color-paper)_55%,transparent)] px-2 text-left text-sm text-ink-2 hover:bg-[color-mix(in_oklab,var(--color-paper)_80%,transparent)]"
       >
         <Search className="h-4 w-4" aria-hidden="true" />
         Search or jump to
-        <span className="ml-auto"><Kbd>⌘ K</Kbd></span>
+        <span className="ml-auto"><Kbd>{MOD_KEY} K</Kbd></span>
       </button>
       {NAV.map(({ to, icon: Icon, label, match }) => (
         <NavLink key={to} to={to} onClick={onNavigate} className={clsx(navItem, match.some((m) => pathname.startsWith(m)) && navActive)}>
-          <Icon className="h-4 w-4" aria-hidden="true" />
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
           {label}
         </NavLink>
       ))}
@@ -70,12 +75,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           }}
           className={navItem}
         >
-          <Book className="h-4 w-4" aria-hidden="true" />
+          <Book className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{nb.name}</span>
         </NavLink>
       ))}
       <div className="mt-auto pt-4">
-        <button type="button" className={navItem} onClick={() => setParams((p) => { p.set('settings', 'appearance'); return p })}>
+        <button type="button" className={navItem} onClick={() => {
+            onNavigate?.()
+            setParams((p) => { p.set('settings', 'appearance'); return p })
+          }}>
           <Settings className="h-4 w-4" aria-hidden="true" />
           Settings
         </button>
@@ -104,16 +112,53 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+/** The menu on phones and tablets: the sidebar in a drawer. */
+function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useDialog(open, onClose)
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-[400] lg:hidden">
+      <div className="absolute inset-0 animate-fade-in bg-[color-mix(in_oklab,var(--color-scrim)_55%,transparent)]" onClick={onClose} />
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} className="relative h-full w-[280px] max-w-[85vw] animate-slide-in bg-paper-2 shadow-float outline-none">
+        <button type="button" className="absolute right-2 top-3 z-10 grid h-10 w-10 place-items-center rounded-input text-ink-2 hover:bg-paper-3 hover:text-ink" aria-label="Close menu" onClick={onClose}>
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <Sidebar onNavigate={onClose} />
+      </div>
+    </div>
+  )
+}
+
+const barButton = 'grid h-10 w-10 place-items-center rounded-input text-ink hover:bg-[color-mix(in_oklab,var(--color-paper)_60%,transparent)]'
+
 /** The app shell: the theme blurred behind everything, a sidebar on it, and the page as a sheet. */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { setCaptureOpen } = useUIStore()
+  const { setCaptureOpen, setSearchOpen } = useUIStore()
   const [menuOpen, setMenuOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const navType = useNavigationType()
+  const mainRef = useRef<HTMLElement>(null)
+  const scrolls = useRef(new Map<string, number>())
 
   useEffect(() => setMenuOpen(false), [pathname])
+
+  // A new page starts at its top; Back and Forward return to where you were.
+  useLayoutEffect(() => {
+    const el = mainRef.current
+    if (!el) return
+    el.scrollTop = navType === 'POP' ? scrolls.current.get(key) ?? 0 : 0
+    // Only when the page itself changes, not when a dialog edits the query string.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
+
+  useEffect(() => {
+    const nav = NAV.find((n) => n.match.some((m) => pathname.startsWith(m)))
+    document.title = nav ? `${nav.label} · dockn` : 'dockn'
+  }, [pathname])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditable(e.target) && !document.querySelector('[role="dialog"], dialog[open]')) {
+      if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditable(e.target) && !document.querySelector('[role="dialog"]')) {
         e.preventDefault()
         setCaptureOpen(true)
       }
@@ -124,32 +169,31 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative isolate grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)] text-ink lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-1 lg:py-2 lg:pr-2">
-      <div aria-hidden="true" className="pointer-events-none fixed -inset-[60px] -z-20 bg-[image:var(--wallpaper)] bg-cover bg-[position:var(--wallpaper-pos)] blur-[48px] saturate-[1.25]" />
+      <div aria-hidden="true" className="pointer-events-none fixed -inset-[60px] -z-20 bg-[image:var(--wallpaper-soft)] bg-cover bg-[position:var(--wallpaper-pos)] blur-[48px] saturate-[1.25] will-change-transform" />
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-[var(--color-veil)]" />
 
       <aside className="hidden lg:block">
         <Sidebar />
       </aside>
 
-      <div className="flex items-center gap-2 px-3 py-2 lg:hidden">
-        <button type="button" className="grid h-9 w-9 place-items-center rounded-input text-ink" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+      <div className="flex items-center gap-1 px-2 py-1.5 lg:hidden">
+        <button type="button" className={barButton} aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
         <span className="font-display text-lg font-semibold tracking-tight">dockn</span>
+        <button type="button" className={clsx(barButton, 'ml-auto')} aria-label="Search" onClick={() => setSearchOpen(true)}>
+          <Search className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button type="button" className={barButton} aria-label="Capture" onClick={() => setCaptureOpen(true)}>
+          <Plus className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
-      {menuOpen && (
-        <div className="fixed inset-0 z-[400] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="absolute inset-0 bg-[color-mix(in_oklab,var(--color-scrim)_45%,transparent)]" onClick={() => setMenuOpen(false)} />
-          <div className="relative h-full w-[280px] bg-paper-2 shadow-float">
-            <button type="button" className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-input" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <Sidebar onNavigate={() => setMenuOpen(false)} />
-          </div>
-        </div>
-      )}
+      <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
 
-      <main className="relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-[color-mix(in_oklab,var(--color-paper)_88%,transparent)] shadow-float backdrop-blur-[30px] backdrop-saturate-[1.2] lg:rounded-window">
+      <main
+        ref={mainRef}
+        onScroll={(e) => scrolls.current.set(key, e.currentTarget.scrollTop)}
+        className="relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-[color-mix(in_oklab,var(--color-paper)_88%,transparent)] shadow-float lg:rounded-window">
         {children}
       </main>
 

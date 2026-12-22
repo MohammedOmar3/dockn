@@ -1,521 +1,261 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEditor, EditorContent } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import Placeholder from '@tiptap/extension-placeholder'
-import {
-  Plus,
-  MoreHorizontal,
-  Trash2,
-  Edit3,
-  BookOpen,
-  ChevronDown,
-  ChevronRight,
-  FileText,
-} from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BookPlus, ChevronRight, FilePlus, Pencil, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { notebooksApi, notesApi } from '@/api/client'
-import { EMPTY_NOTE_CONTENT, toEditorContent } from '@/lib/tiptapContent'
-import { useDebouncedNoteSave } from '@/pages/notes/useDebouncedNoteSave'
+import { EMPTY_NOTE_CONTENT } from '@/lib/tiptapContent'
+import { apiErrorMessage } from '@/lib/errors'
+import { useWide } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/store/uiStore'
+import { PaneHead, rowButton, SplitPane } from '@/components/layout/SplitPane'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
-import { Modal } from '@/components/ui/Modal'
+import { ConfirmModal, Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
+import { EmptyState, ErrorState, Skeleton } from '@/components/ui/kit'
+import { NoteEditor } from '@/pages/notes/NoteEditor'
 import type { Notebook, Note } from '@/types'
-
-function upsertNote(notes: Note[], note: Note) {
-  const existingIndex = notes.findIndex((entry) => entry.id === note.id)
-
-  if (existingIndex === -1) {
-    return [...notes, note]
-  }
-
-  return notes.map((entry) => (entry.id === note.id ? note : entry))
-}
-
-// ─── Note tree item ───────────────────────────────────────────────────────────
-
-function NoteTreeItem({
-  note,
-  selected,
-  onSelect,
-  onDelete,
-}: {
-  note: Note
-  selected: boolean
-  onSelect: () => void
-  onDelete: () => void
-}) {
-  return (
-    <div
-      className={clsx(
-        'group flex items-center gap-1.5 pl-7 pr-2 py-1.5 rounded-md cursor-pointer transition-colors',
-        selected
-          ? 'bg-brand-50 text-brand-700'
-          : 'text-gray-600 hover:bg-gray-100',
-      )}
-      onClick={onSelect}
-    >
-      <FileText size={12} className="shrink-0 opacity-50" />
-      <span className="flex-1 truncate text-sm">{note.title}</span>
-      <button
-        onClick={(e) => { e.stopPropagation(); onDelete() }}
-        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-gray-400 hover:text-red-500 transition-opacity shrink-0"
-      >
-        <Trash2 size={12} />
-      </button>
-    </div>
-  )
-}
-
-// ─── Notebook section (tree) ──────────────────────────────────────────────────
 
 function NotebookSection({
   notebook,
   expanded,
-  onToggle,
   selectedNoteId,
-  onSelectNote,
-  onDeleteNote,
-  onAddNote,
+  onToggle,
+  onSelect,
+  onAdd,
   onRename,
   onDelete,
 }: {
   notebook: Notebook
   expanded: boolean
-  onToggle: () => void
   selectedNoteId: string | null
-  onSelectNote: (note: Note, notebookId: string) => void
-  onDeleteNote: (noteId: string) => void
-  onAddNote: (notebookId: string) => void
-  onRename: (name: string) => void
+  onToggle: () => void
+  onSelect: (note: Note) => void
+  onAdd: () => void
+  onRename: () => void
   onDelete: () => void
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [renaming, setRenaming] = useState(false)
-  const [name, setName] = useState(notebook.name)
-  const menuRef = useRef<HTMLDivElement>(null)
-
-  const { data: notes = [] } = useQuery<Note[]>({
+  const { data: notes, isError, refetch } = useQuery<Note[]>({
     queryKey: ['notes', notebook.id],
     queryFn: () => notesApi.list(notebook.id),
     enabled: expanded,
   })
 
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
-  }, [])
-
   return (
-    <div className="mb-0.5">
-      {renaming ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (name.trim()) { onRename(name.trim()); setRenaming(false) }
-          }}
-          className="px-2 py-1"
-        >
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
-            className="w-full px-2 py-1 text-xs rounded border border-brand-400 outline-none bg-paper"
-          />
-        </form>
-      ) : (
-        <div className="group flex items-center gap-1 px-2 py-1.5 rounded-md hover:bg-gray-100 select-none">
-          <button onClick={onToggle} className="flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer">
-            {expanded
-              ? <ChevronDown size={13} className="shrink-0 text-gray-400" />
-              : <ChevronRight size={13} className="shrink-0 text-gray-400" />}
-            <BookOpen size={13} className="shrink-0 text-gray-500" />
-            <span className="text-sm font-semibold text-gray-800 truncate">{notebook.name}</span>
-            {notebook.is_inbox && (
-              <span className="text-[10px] text-gray-400 ml-1">inbox</span>
-            )}
-          </button>
-          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button
-              onClick={(e) => { e.stopPropagation(); onAddNote(notebook.id) }}
-              className="p-1 rounded hover:bg-gray-200 text-gray-500"
-              title="New note"
-            >
-              <Plus size={12} />
-            </button>
-            {!notebook.is_inbox && (
-              <div ref={menuRef} className="relative">
-                <button
-                  onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v) }}
-                  className="p-1 rounded hover:bg-gray-200 text-gray-500"
-                >
-                  <MoreHorizontal size={12} />
-                </button>
-                {menuOpen && (
-                  <div className="absolute left-0 top-full mt-1 w-36 bg-paper rounded-lg shadow-lg border border-gray-200 py-1 z-50">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setRenaming(true); setMenuOpen(false) }}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
-                    >
-                      <Edit3 size={12} /> Rename
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onDelete() }}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50"
-                    >
-                      <Trash2 size={12} /> Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {expanded && (
-        <div className="mt-0.5 mb-1">
-          {notes.length === 0 ? (
-            <p className="pl-8 py-1 text-xs text-gray-400 italic">No notes</p>
-          ) : (
-            notes.map((note) => (
-              <NoteTreeItem
-                key={note.id}
-                note={note}
-                selected={note.id === selectedNoteId}
-                onSelect={() => onSelectNote(note, notebook.id)}
-                onDelete={() => onDeleteNote(note.id)}
-              />
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ─── TipTap toolbar ───────────────────────────────────────────────────────────
-
-function EditorToolbar({ editor }: { editor: ReturnType<typeof useEditor> }) {
-  if (!editor) return null
-  const btn = (active: boolean) =>
-    clsx(
-      'px-2 py-1 rounded text-xs font-medium transition-colors',
-      active
-        ? 'bg-gray-200 text-gray-900'
-        : 'text-gray-500 hover:bg-gray-100',
-    )
-  return (
-    <div className="flex items-center gap-0.5 px-4 py-2 border-b border-gray-200 flex-wrap">
-      {[
-        { label: 'B', action: () => editor.chain().focus().toggleBold().run(), active: editor.isActive('bold') },
-        { label: 'I', action: () => editor.chain().focus().toggleItalic().run(), active: editor.isActive('italic') },
-        { label: 'S', action: () => editor.chain().focus().toggleStrike().run(), active: editor.isActive('strike') },
-        { label: 'Code', action: () => editor.chain().focus().toggleCode().run(), active: editor.isActive('code') },
-        { label: 'H1', action: () => editor.chain().focus().toggleHeading({ level: 1 }).run(), active: editor.isActive('heading', { level: 1 }) },
-        { label: 'H2', action: () => editor.chain().focus().toggleHeading({ level: 2 }).run(), active: editor.isActive('heading', { level: 2 }) },
-        { label: 'UL', action: () => editor.chain().focus().toggleBulletList().run(), active: editor.isActive('bulletList') },
-        { label: 'OL', action: () => editor.chain().focus().toggleOrderedList().run(), active: editor.isActive('orderedList') },
-        { label: '"""', action: () => editor.chain().focus().toggleBlockquote().run(), active: editor.isActive('blockquote') },
-      ].map(({ label, action, active }) => (
-        <button key={label} onClick={action} className={btn(active)}>
-          {label}
+    <li className="mb-1">
+      <div className="group flex items-center rounded-input hover:bg-paper-2">
+        <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-input px-2 text-left text-sm font-medium text-ink">
+          <ChevronRight className={clsx('h-4 w-4 shrink-0 text-muted transition-transform', expanded && 'rotate-90')} aria-hidden="true" />
+          <span className="truncate">{notebook.name}</span>
         </button>
-      ))}
-    </div>
+        {!notebook.is_inbox && (
+          <>
+            <button type="button" onClick={onRename} aria-label={`Rename ${notebook.name}`} className={clsx(rowButton, 'reveal')}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={onDelete} aria-label={`Delete ${notebook.name}`} className={clsx(rowButton, 'reveal hover:text-error')}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+        <button type="button" onClick={onAdd} aria-label={`New note in ${notebook.name}`} title="New note" className={rowButton}>
+          <FilePlus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+      {expanded && (
+        <ul className="m-0 list-none p-0">
+          {!notes && !isError && <li className="py-1 pl-8 pr-2"><Skeleton className="h-6" /></li>}
+          {isError && !notes && (
+            <li className="py-1 pl-8 text-sm text-ink-2">
+              Couldn’t load. <button type="button" className="underline underline-offset-4" onClick={() => void refetch()}>Try again</button>
+            </li>
+          )}
+          {notes?.length === 0 && <li className="py-1.5 pl-8 text-sm text-muted">No notes yet</li>}
+          {notes?.map((note) => (
+            <li key={note.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(note)}
+                aria-current={note.id === selectedNoteId ? 'true' : undefined}
+                className={clsx(
+                  'flex min-h-9 w-full items-center rounded-input pl-8 pr-2 text-left text-sm [@media(hover:none)]:min-h-11',
+                  note.id === selectedNoteId ? 'bg-paper-3 font-medium text-ink' : 'text-ink-2 hover:bg-paper-2 hover:text-ink',
+                )}
+              >
+                <span className="truncate">{note.title || 'Untitled'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   )
 }
-
-// ─── Main Notes page ──────────────────────────────────────────────────────────
 
 export default function Notes() {
-  const { selectedNotebookId, setSelectedNotebook: setSelectedNotebookId, selectedNoteId, setSelectedNote: setSelectedNoteId, selectNote } = useUIStore()
-  const { success, error } = useToast()
+  const { selectedNotebookId, setSelectedNotebook, selectedNoteId, setSelectedNote, selectNote } = useUIStore()
+  const toast = useToast()
   const qc = useQueryClient()
+  const wide = useWide()
 
-  const [expandedNotebooks, setExpandedNotebooks] = useState<Set<string>>(new Set())
-  const [newNotebookOpen, setNewNotebookOpen] = useState(false)
-  const [newNotebookName, setNewNotebookName] = useState('')
-  const [deleteNotebookId, setDeleteNotebookId] = useState<string | null>(null)
-  const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null)
-  const [noteTitleEdit, setNoteTitleEdit] = useState('')
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [naming, setNaming] = useState<{ notebook: Notebook | null } | null>(null)
+  const [name, setName] = useState('')
+  const [deletingBook, setDeletingBook] = useState<Notebook | null>(null)
+  const [deletingNote, setDeletingNote] = useState<Note | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  // ── Notebooks query ──
-  const { data: notebooks = [] } = useQuery<Notebook[]>({
-    queryKey: ['notebooks'],
-    queryFn: notebooksApi.list,
-  })
+  const { data: notebooks, isError, refetch } = useQuery<Notebook[]>({ queryKey: ['notebooks'], queryFn: notebooksApi.list })
+  const book = notebooks?.find((b) => b.id === selectedNotebookId) ?? null
 
-  // Expand all notebooks on first load and auto-select first
+  // Start in the first notebook, also when the selected one is gone.
   useEffect(() => {
-    if (notebooks.length > 0) {
-      setExpandedNotebooks((prev) =>
-        prev.size === 0 ? new Set(notebooks.map((nb) => nb.id)) : prev,
-      )
-      if (!selectedNotebookId) {
-        setSelectedNotebookId(notebooks[0].id)
-      }
-    }
-  }, [notebooks, selectedNotebookId, setSelectedNotebookId])
+    if (notebooks?.length && !book) setSelectedNotebook(notebooks[0].id)
+  }, [notebooks, book, setSelectedNotebook])
 
-  // ── Notes query for selected notebook (drives the editor) ──
-  const { data: notes = [] } = useQuery<Note[]>({
-    queryKey: ['notes', selectedNotebookId],
-    queryFn: () => notesApi.list(selectedNotebookId!),
-    enabled: !!selectedNotebookId,
-  })
-
-  // Auto-select first note when notebook changes
+  // A notebook opened from the sidebar shows its notes.
   useEffect(() => {
-    if (notes.length > 0 && selectedNoteId === null) {
-      setSelectedNoteId(notes[0].id)
-    }
-  }, [notes, selectedNoteId, setSelectedNoteId])
+    if (selectedNotebookId) setCollapsed((all) => (all.has(selectedNotebookId) ? new Set([...all].filter((id) => id !== selectedNotebookId)) : all))
+  }, [selectedNotebookId])
 
-  const selectedNote = notes.find((n) => n.id === selectedNoteId)
+  const { data: notes } = useQuery<Note[]>({ queryKey: ['notes', book?.id], queryFn: () => notesApi.list(book!.id), enabled: !!book })
+  const note = notes?.find((n) => n.id === selectedNoteId) ?? null
 
-  // ── Editor ──
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      Placeholder.configure({ placeholder: 'Start writing…' }),
-    ],
-    content: toEditorContent(selectedNote?.content),
-    editorProps: {
-      attributes: { class: 'prose max-w-none focus:outline-none p-6' },
-    },
-    onUpdate: ({ editor }) => {
-      if (!selectedNoteId) return
-      scheduleSave(selectedNoteId, editor.getJSON())
-    },
-  })
-
-  // Sync editor when note changes
+  // Side by side, something is always open. On a phone the list comes first.
   useEffect(() => {
-    if (editor && selectedNote) {
-      editor.commands.setContent(toEditorContent(selectedNote.content))
-      setNoteTitleEdit(selectedNote.title)
-    }
-  }, [selectedNote?.id])
+    if (wide && notes?.length && !note) setSelectedNote(notes[0].id)
+  }, [wide, notes, note, setSelectedNote])
 
-  const toggleNotebook = (id: string) => {
-    setExpandedNotebooks((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await fn()
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const addNote = (notebookId: string) =>
+    act(async () => {
+      const created = await notesApi.create({ title: 'Untitled', notebook_id: notebookId, content: EMPTY_NOTE_CONTENT })
+      await qc.cancelQueries({ queryKey: ['notes', notebookId] })
+      qc.setQueryData<Note[]>(['notes', notebookId], (all = []) => [...all, created])
+      void qc.invalidateQueries({ queryKey: ['notes', notebookId] })
+      void qc.invalidateQueries({ queryKey: ['day'] })
+      selectNote(notebookId, created.id)
+    })
+
+  const saveNotebook = (e: FormEvent) => {
+    e.preventDefault()
+    const value = name.trim()
+    if (!value || !naming) return
+    void act(async () => {
+      if (naming.notebook) await notebooksApi.update(naming.notebook.id, { name: value })
+      else setSelectedNotebook((await notebooksApi.create({ name: value })).id)
+      await qc.invalidateQueries({ queryKey: ['notebooks'] })
+      toast.success(naming.notebook ? 'Notebook renamed.' : 'Notebook created.')
+      setNaming(null)
     })
   }
 
-  // ── Mutations ──
-  const createNotebook = useMutation({
-    mutationFn: (name: string) => notebooksApi.create({ name }),
-    onSuccess: (nb) => {
-      qc.invalidateQueries({ queryKey: ['notebooks'] })
-      setSelectedNotebookId(nb.id)
-      setExpandedNotebooks((prev) => new Set([...prev, nb.id]))
-      setNewNotebookOpen(false)
-      setNewNotebookName('')
-      success('Notebook created')
-    },
-    onError: () => error('Failed to create notebook'),
-  })
+  const removeNotebook = () =>
+    act(async () => {
+      if (!deletingBook) return
+      await notebooksApi.delete(deletingBook.id)
+      qc.setQueryData<Notebook[]>(['notebooks'], (all) => all?.filter((b) => b.id !== deletingBook.id))
+      void qc.invalidateQueries({ queryKey: ['notebooks'] })
+      void qc.invalidateQueries({ queryKey: ['day'] })
+      setDeletingBook(null)
+      toast.success('Notebook deleted.')
+    })
 
-  const renameNotebook = useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      notebooksApi.update(id, { name }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['notebooks'] }),
-    onError: () => error('Failed to rename notebook'),
-  })
+  const removeNote = () =>
+    act(async () => {
+      if (!deletingNote) return
+      const { id, notebook_id } = deletingNote
+      await notesApi.delete(id)
+      setSelectedNote(null)
+      qc.setQueryData<Note[]>(['notes', notebook_id], (all) => all?.filter((n) => n.id !== id))
+      void qc.invalidateQueries({ queryKey: ['day'] })
+      setDeletingNote(null)
+      toast.success('Note deleted.')
+    })
 
-  const deleteNotebook = useMutation({
-    mutationFn: (id: string) => notebooksApi.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['notebooks'] })
-      setDeleteNotebookId(null)
-      success('Notebook deleted')
-    },
-    onError: () => error('Failed to delete notebook'),
-  })
-
-  const createNote = useMutation({
-    mutationFn: (notebookId: string) =>
-      notesApi.create({ title: 'Untitled', notebook_id: notebookId, content: EMPTY_NOTE_CONTENT }),
-    onSuccess: (note, notebookId) => {
-      qc.setQueryData<Note[]>(['notes', notebookId], (current = []) => upsertNote(current, note))
-      qc.invalidateQueries({ queryKey: ['notes', notebookId] })
-      selectNote(notebookId, note.id)
-      success('Note created')
-    },
-    onError: () => error('Failed to create note'),
-  })
-
-  const updateNote = useMutation({
-    mutationFn: ({ noteId, ...data }: { noteId: string; title?: string; content?: Record<string, unknown> }) =>
-      notesApi.update(noteId, data),
-    onSuccess: (updated) => {
-      qc.setQueryData<Note[]>(['notes', updated.notebook_id], (current = []) => upsertNote(current, updated))
-    },
-    onError: () => error('Failed to save note'),
-  })
-
-  const { schedule: scheduleSave, flush: flushSave } = useDebouncedNoteSave((noteId, content) => {
-    updateNote.mutate({ noteId, content })
-  })
-
-  // Flush any pending autosave for the note being left, so a switch away
-  // never silently drops the last edit (see useDebouncedNoteSave.ts).
-  useEffect(() => {
-    return () => {
-      flushSave()
-    }
-  }, [selectedNoteId, flushSave])
-
-  const deleteNote = useMutation({
-    mutationFn: (id: string) => notesApi.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['notes'] })
-      setDeleteNoteId(null)
-      if (deleteNoteId === selectedNoteId) setSelectedNoteId(null)
-      success('Note deleted')
-    },
-    onError: () => error('Failed to delete note'),
-  })
-
-  const handleTitleBlur = useCallback(() => {
-    if (selectedNoteId && noteTitleEdit.trim() && noteTitleEdit !== selectedNote?.title) {
-      updateNote.mutate({ noteId: selectedNoteId, title: noteTitleEdit.trim() })
-    }
-  }, [selectedNoteId, noteTitleEdit, selectedNote?.title, updateNote])
+  const openNaming = (notebook: Notebook | null) => {
+    setName(notebook?.name ?? '')
+    setNaming({ notebook })
+  }
 
   return (
-    <div className="flex h-full">
-      {/* Tree sidebar */}
-      <aside className="w-56 shrink-0 flex flex-col border-r border-gray-200 bg-paper">
-        <div className="flex items-center justify-between px-3 py-3 border-b border-gray-200">
-          <span className="text-xs font-semibold text-gray-400">Notes</span>
-          <button
-            onClick={() => setNewNotebookOpen(true)}
-            className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700"
-            title="New notebook"
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto py-2 px-2">
-          {notebooks.map((nb) => (
-            <NotebookSection
-              key={nb.id}
-              notebook={nb}
-              expanded={expandedNotebooks.has(nb.id)}
-              onToggle={() => toggleNotebook(nb.id)}
-              selectedNoteId={selectedNoteId}
-              onSelectNote={(note, notebookId) => {
-                selectNote(notebookId, note.id)
-              }}
-              onDeleteNote={(noteId) => setDeleteNoteId(noteId)}
-              onAddNote={(notebookId) => createNote.mutate(notebookId)}
-              onRename={(name) => renameNotebook.mutate({ id: nb.id, name })}
-              onDelete={() => setDeleteNotebookId(nb.id)}
-            />
-          ))}
-        </div>
-      </aside>
-
-      {/* Editor */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-paper">
-        {selectedNote ? (
+    <>
+      <SplitPane
+        label="Notebooks"
+        showDetail={!!note}
+        list={
           <>
-            <div className="px-6 pt-6 pb-2 border-b border-gray-100">
-              <input
-                value={noteTitleEdit}
-                onChange={(e) => setNoteTitleEdit(e.target.value)}
-                onBlur={handleTitleBlur}
-                className="w-full text-2xl font-bold text-gray-900 bg-transparent outline-none placeholder:text-gray-300"
-                placeholder="Note title"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                Last updated {new Date(selectedNote.updated_at).toLocaleString()}
-              </p>
-            </div>
-            <EditorToolbar editor={editor} />
-            <div className="flex-1 overflow-y-auto">
-              <EditorContent editor={editor} />
+            <PaneHead title="Notes">
+              <Button variant="ghost" size="icon" aria-label="New notebook" title="New notebook" onClick={() => openNaming(null)}>
+                <BookPlus className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </PaneHead>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
+              {!notebooks && !isError && <div className="space-y-2 p-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-8" />)}</div>}
+              {isError && !notebooks && <ErrorState message="Couldn’t load your notebooks. Check your connection and try again." onRetry={() => void refetch()} />}
+              <ul className="m-0 list-none p-0">
+                {notebooks?.map((nb) => (
+                  <NotebookSection
+                    key={nb.id}
+                    notebook={nb}
+                    expanded={!collapsed.has(nb.id)}
+                    selectedNoteId={note?.id ?? null}
+                    onToggle={() =>
+                      setCollapsed((all) => {
+                        const next = new Set(all)
+                        if (!next.delete(nb.id)) next.add(nb.id)
+                        return next
+                      })
+                    }
+                    onSelect={(n) => selectNote(nb.id, n.id)}
+                    onAdd={() => void addNote(nb.id)}
+                    onRename={() => openNaming(nb)}
+                    onDelete={() => setDeletingBook(nb)}
+                  />
+                ))}
+              </ul>
             </div>
           </>
-        ) : (
-          <div className="flex items-center justify-center h-full text-gray-400">
-            <div className="text-center">
-              <BookOpen size={40} className="mx-auto mb-3 opacity-40" />
-              <p className="text-sm">Select or create a note</p>
-            </div>
-          </div>
-        )}
-      </div>
+        }
+        detail={
+          note ? (
+            <NoteEditor key={note.id} note={note} onBack={wide ? undefined : () => setSelectedNote(null)} onDelete={() => setDeletingNote(note)} />
+          ) : (
+            notes?.length === 0 &&
+            book && (
+              <div className="px-8 pt-10">
+                <EmptyState
+                  title={`Nothing in ${book.name} yet.`}
+                  body="Notes save as you type and show on the day you wrote them."
+                  action={<Button variant="primary" busy={busy} onClick={() => void addNote(book.id)}>Write a note</Button>}
+                />
+              </div>
+            )
+          )
+        }
+      />
 
-      {/* Modals */}
-      <Modal open={newNotebookOpen} onClose={() => setNewNotebookOpen(false)} title="New Notebook" size="sm">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (newNotebookName.trim()) createNotebook.mutate(newNotebookName.trim())
-          }}
-          className="flex flex-col gap-4"
-        >
-          <Input
-            label="Notebook name"
-            autoFocus
-            value={newNotebookName}
-            onChange={(e) => setNewNotebookName(e.target.value)}
-            placeholder="e.g. Work, Personal"
-          />
+      <Modal open={!!naming} onClose={() => setNaming(null)} title={naming?.notebook ? 'Rename notebook' : 'New notebook'} size="sm">
+        <form onSubmit={saveNotebook} className="flex flex-col gap-6">
+          <Input label="Name" autoFocus maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Work, Recipes, Ideas" />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setNewNotebookOpen(false)}>Cancel</Button>
-            <Button size="sm" loading={createNotebook.isPending} disabled={!newNotebookName.trim()}>Create</Button>
+            <Button variant="ghost" onClick={() => setNaming(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" busy={busy} disabled={!name.trim()}>{naming?.notebook ? 'Rename' : 'Create'}</Button>
           </div>
         </form>
       </Modal>
-
-      <Modal open={!!deleteNotebookId} onClose={() => setDeleteNotebookId(null)} title="Delete Notebook" size="sm">
-        <p className="text-sm text-gray-600 mb-4">
-          This will permanently delete the notebook and all its notes.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setDeleteNotebookId(null)}>Cancel</Button>
-          <Button
-            variant="danger"
-            size="sm"
-            loading={deleteNotebook.isPending}
-            onClick={() => deleteNotebookId && deleteNotebook.mutate(deleteNotebookId)}
-          >
-            Delete
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal open={!!deleteNoteId} onClose={() => setDeleteNoteId(null)} title="Delete Note" size="sm">
-        <p className="text-sm text-gray-600 mb-4">
-          This note will be permanently deleted.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setDeleteNoteId(null)}>Cancel</Button>
-          <Button
-            variant="danger"
-            size="sm"
-            loading={deleteNote.isPending}
-            onClick={() => deleteNoteId && deleteNote.mutate(deleteNoteId)}
-          >
-            Delete
-          </Button>
-        </div>
-      </Modal>
-    </div>
+      <ConfirmModal open={!!deletingBook} onClose={() => setDeletingBook(null)} title="Delete this notebook?" body={<>“{deletingBook?.name}” and every note in it will be deleted for good.</>} action="Delete notebook" busy={busy} onConfirm={() => void removeNotebook()} />
+      <ConfirmModal open={!!deletingNote} onClose={() => setDeletingNote(null)} title="Delete this note?" body={<>“{deletingNote?.title}” will be deleted for good.</>} action="Delete note" busy={busy} onConfirm={() => void removeNote()} />
+    </>
   )
 }
-

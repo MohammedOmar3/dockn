@@ -5,6 +5,7 @@ import type { DayResponse } from '@/types'
 import { useDebouncedNoteSave } from '@/pages/notes/useDebouncedNoteSave'
 import { toDayDoc, type DayDoc } from './entries'
 
+export type DayUpdate = (day: DayDoc) => DayDoc
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 export function timezone(): string {
@@ -17,22 +18,50 @@ export function timezone(): string {
  */
 export function useDay(date: string) {
   const qc = useQueryClient()
-  const query = useQuery<DayResponse>({ queryKey: ['day', date], queryFn: () => daysApi.get(date, timezone()) })
-  const [doc, setDoc] = useState<DayDoc | null>(null)
+  const query = useQuery<DayResponse>({ queryKey: ['day', date], queryFn: () => daysApi.get(date, timezone()), refetchOnMount: 'always' })
+  const [doc, setDocState] = useState<DayDoc | null>(null)
+  const docRef = useRef<DayDoc | null>(null)
+  const dirty = useRef(false)
+  const [version, setVersion] = useState(0)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const logIds = useRef(new Map<string, string>())
   const loadedFor = useRef<string | null>(null)
   const chain = useRef<Promise<unknown>>(Promise.resolve())
   const lastAttempt = useRef<{ date: string; doc: DayDoc } | null>(null)
 
-  // Take the stored content once per date; later refetches must not overwrite what is being typed.
+  const setDoc = useCallback((next: DayDoc) => {
+    docRef.current = next
+    setDocState(next)
+  }, [])
+
+  /** Keep the cached day in step with what was written, so coming back to it never shows older text. */
+  const cache = useCallback(
+    (forDate: string, content: DayDoc) => {
+      const now = new Date().toISOString()
+      qc.setQueryData<DayResponse>(['day', forDate], (d) =>
+        d && { ...d, log: { ...(d.log ?? { id: '', user_id: '', log_date: forDate, created_at: now }), id: logIds.current.get(forDate) ?? d.log?.id ?? '', content, updated_at: now } },
+      )
+    },
+    [qc],
+  )
+
+  // Take the stored content when it arrives. Once something was edited here, later loads must not
+  // overwrite it; until then a newer version (from another device) replaces the one shown.
   useEffect(() => {
-    if (!query.data || loadedFor.current === date) return
+    if (!query.data) return
+    if (loadedFor.current === date) {
+      if (dirty.current) return
+      const stored = toDayDoc(query.data.log?.content, query.data.log?.created_at ?? '')
+      const shape = (d: DayDoc | null) => JSON.stringify(d?.entries.map((e) => (e.type === 'text' ? e.doc : [e.uploadId, e.caption])))
+      if (shape(stored) === shape(docRef.current)) return
+      setVersion((v) => v + 1)
+    }
+    dirty.current = false
     loadedFor.current = date
-    if (query.data.log) logIds.current.set(date, query.data.log.id)
+    if (query.data.log?.id) logIds.current.set(date, query.data.log.id)
     setDoc(toDayDoc(query.data.log?.content, query.data.log?.created_at ?? new Date().toISOString()))
     setStatus('idle')
-  }, [query.data, date])
+  }, [query.data, date, setDoc])
 
   const write = useCallback(
     (forDate: string, next: DayDoc): Promise<void> => {
@@ -55,6 +84,12 @@ export function useDay(date: string) {
               await logsApi.update(existing.id, { content: next })
             }
           }
+          // A load that started before this save would bring back the older text.
+          const reloading = qc.isFetching({ queryKey: ['day', forDate] }) > 0
+          await qc.cancelQueries({ queryKey: ['day', forDate] })
+          cache(forDate, docRef.current && loadedFor.current === forDate ? docRef.current : next)
+          if (reloading) void qc.invalidateQueries({ queryKey: ['day', forDate] })
+          void qc.invalidateQueries({ queryKey: ['logs'] })
           setStatus('saved')
         } catch {
           setStatus('error')
@@ -64,30 +99,44 @@ export function useDay(date: string) {
       chain.current = p
       return p
     },
-    [],
+    [cache, qc],
   )
 
-  const { schedule, flush } = useDebouncedNoteSave((d, content) => void write(d, content as unknown as DayDoc), 1000)
+  const { schedule, flush, cancel } = useDebouncedNoteSave((d, content) => {
+    cache(d, content as unknown as DayDoc)
+    void write(d, content as unknown as DayDoc)
+  }, 800)
 
   useEffect(() => () => flush(), [date, flush])
 
-  /** Update the day locally and save it shortly. */
+  /**
+   * Update the day locally and save it shortly. Changes are functions of the latest day, so two that
+   * overlap (typing while a photo uploads) both survive.
+   */
   const change = useCallback(
-    (next: DayDoc) => {
+    (update: DayUpdate) => {
+      if (!docRef.current) return
+      const next = update(docRef.current)
+      dirty.current = true
       setDoc(next)
       setStatus('saving')
       schedule(date, next as unknown as Record<string, unknown>)
     },
-    [date, schedule],
+    [date, schedule, setDoc],
   )
 
-  /** Update and save immediately (photos, structural changes). */
+  /** Update and save immediately (photos, structural changes). Covers any typing still waiting to save. */
   const saveNow = useCallback(
-    async (next: DayDoc) => {
+    async (update: DayUpdate) => {
+      if (!docRef.current) return
+      const next = update(docRef.current)
+      dirty.current = true
+      cancel()
       setDoc(next)
+      cache(date, next)
       await write(date, next)
     },
-    [date, write],
+    [date, write, cancel, cache, setDoc],
   )
 
   const retry = useCallback(() => {
@@ -100,6 +149,8 @@ export function useDay(date: string) {
     query,
     day: query.data,
     doc,
+    /** Goes up when a newer stored version replaces the text shown; editors remount on it. */
+    version,
     ready: doc !== null && loadedFor.current === date,
     status,
     change,

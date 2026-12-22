@@ -12,6 +12,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent when the session can't be renewed. */
+export const SIGNED_OUT_EVENT = 'dockn:signed-out'
+
 let isRefreshing = false
 let refreshPromise: Promise<void> | null = null
 
@@ -23,6 +26,31 @@ async function refreshToken(): Promise<void> {
   if (!res.ok) {
     throw new ApiError(res.status, 'Session expired')
   }
+}
+
+/** Renews the session once, however many requests found it expired at the same time. */
+function renewSession(): Promise<void> {
+  if (!isRefreshing) {
+    isRefreshing = true
+    refreshPromise = refreshToken().finally(() => {
+      isRefreshing = false
+      refreshPromise = null
+    })
+  }
+  return refreshPromise as Promise<void>
+}
+
+/** `fetch` for streaming endpoints outside `request`: an expired session is renewed and the call retried. */
+export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, { ...init, credentials: 'include' })
+  if (res.status !== 401) return res
+  try {
+    await renewSession()
+  } catch {
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
+    return res
+  }
+  return fetch(input, { ...init, credentials: 'include' })
 }
 
 async function request<T>(
@@ -40,22 +68,16 @@ async function request<T>(
   })
 
   if (res.status === 401 && retry) {
-    // Deduplicate concurrent refresh calls
-    if (!isRefreshing) {
-      isRefreshing = true
-      refreshPromise = refreshToken().finally(() => {
-        isRefreshing = false
-        refreshPromise = null
-      })
-    }
-
     try {
-      await refreshPromise
-      return request<T>(path, options, false)
-    } catch {
-      // Refresh failed — throw so AuthContext sets user to null and router redirects
+      await renewSession()
+    } catch (err) {
+      // A dropped connection is not a sign-out.
+      if (!(err instanceof ApiError)) throw err
+      // Refresh failed: tell AuthContext, which signs out so the router shows the login page.
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
       throw new ApiError(401, 'Session expired')
     }
+    return request<T>(path, options, false)
   }
 
   if (!res.ok) {

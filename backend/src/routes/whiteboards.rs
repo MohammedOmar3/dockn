@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Path, State},
     http::StatusCode,
     routing::{delete, get, post, put},
     Json, Router,
@@ -19,10 +19,14 @@ use crate::{
     AppState,
 };
 
+/// Boards carry their pasted images inline, so they outgrow the 2 MB default.
+const MAX_BOARD_BYTES: usize = 25 * 1024 * 1024;
+
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(list_whiteboards).post(create_whiteboard))
         .route("/:id", get(get_whiteboard).put(update_whiteboard).delete(delete_whiteboard))
+        .layer(DefaultBodyLimit::max(MAX_BOARD_BYTES))
 }
 
 async fn list_whiteboards(

@@ -15,3 +15,14 @@ export function addDays(dateStr: string, delta: number): string {
   const shifted = new Date(Date.UTC(y, m - 1, d + delta))
   return shifted.toISOString().slice(0, 10)
 }
+
+/** "Monday 21 December" from YYYY-MM-DD, in local time. Other years are named. */
+export function dayLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const sameYear = y === new Date().getFullYear()
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+export function dayHref(date: string): string {
+  return date === todayString() ? '/today' : `/day/${date}`
+}

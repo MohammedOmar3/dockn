@@ -194,8 +194,9 @@ export interface Activity {
 
 export interface SearchResults {
   tasks: Array<{ id: string; title: string; status: string }>
-  notes: Array<{ id: string; title: string; notebook_id: string }>
+  notes: Array<{ id: string; title: string; notebook_id: string; content_snippet: string }>
   logs: Array<{ id: string; log_date: string; content_snippet: string }>
+  boards: Array<{ id: string; title: string }>
 }
 
 // ── Auth ──────────────────────────────────────────────────────────────────────

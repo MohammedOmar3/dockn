@@ -30,19 +30,20 @@ describe('SearchModal note selection', () => {
     })
     vi.mocked(searchApi.search).mockResolvedValue({
       tasks: [],
-      notes: [{ id: 'note-42', title: 'Roadmap draft', notebook_id: 'nb-7' }],
+      notes: [{ id: 'note-42', title: 'Launch plan', notebook_id: 'nb-7', content_snippet: '' }],
       logs: [],
+      boards: [],
     })
   })
 
   it('selects the clicked note and its notebook, not just navigating', async () => {
     renderModal()
 
-    fireEvent.change(screen.getByPlaceholderText(/Search tasks, notes, logs/i), {
-      target: { value: 'roadmap' },
+    fireEvent.change(screen.getByPlaceholderText(/Search tasks, notes/i), {
+      target: { value: 'launch' },
     })
 
-    const noteButton = await screen.findByText('Roadmap draft')
+    const noteButton = await screen.findByRole('option', { name: /Launch plan/ })
     fireEvent.click(noteButton)
 
     await waitFor(() => {

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 interface PendingSave {
   noteId: string
@@ -40,5 +40,22 @@ export function useDebouncedNoteSave(
     [flush, delayMs],
   )
 
-  return { schedule, flush }
+  /** Forget the pending save, when newer content has just been saved another way. */
+  const cancel = useCallback(() => {
+    clearTimeout(timerRef.current)
+    pendingRef.current = null
+  }, [])
+
+  // Closing the tab or switching apps on a phone must not lose the last words.
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && flush()
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [flush])
+
+  return { schedule, flush, cancel }
 }

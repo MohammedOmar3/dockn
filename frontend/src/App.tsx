@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, type ReactNode } from 'react'
+import { queryClient } from '@/lib/queryClient'
 import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
 import { ThemeProvider } from '@/themes/ThemeProvider'
@@ -13,6 +14,7 @@ import Register from '@/pages/auth/Register'
 import Journal from '@/pages/Journal'
 import Notes from '@/pages/Notes'
 import Tasks from '@/pages/Tasks'
+import { PageLoading } from '@/components/ui/kit'
 import NotFound from '@/pages/NotFound'
 import { DayPage } from '@/features/day/DayPage'
 
@@ -20,15 +22,9 @@ import { DayPage } from '@/features/day/DayPage'
 const Whiteboards = lazy(() => import('@/pages/Whiteboards'))
 const Chat = lazy(() => import('@/pages/Chat'))
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { staleTime: 60_000, retry: 1 },
-  },
-})
-
 const page = (el: ReactNode) => (
   <RouteErrorBoundary>
-    <Suspense fallback={null}>{el}</Suspense>
+    <Suspense fallback={<PageLoading />}>{el}</Suspense>
   </RouteErrorBoundary>
 )
 

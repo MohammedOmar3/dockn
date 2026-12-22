@@ -1,317 +1,272 @@
-import { formatDue, isOverdue } from './tasksDue'
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2, CheckSquare, Square, Calendar } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, Plus, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { tasksApi } from '@/api/client'
+import { todayString } from '@/lib/dates'
+import { apiErrorMessage } from '@/lib/errors'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
-import { Input, Textarea } from '@/components/ui/Input'
-import { Modal } from '@/components/ui/Modal'
+import { Input, Select, Textarea } from '@/components/ui/Input'
+import { ConfirmModal, Modal } from '@/components/ui/Modal'
+import { Checkbox, Chip, EmptyState, ErrorState, SegmentedControl, Skeleton } from '@/components/ui/kit'
+import { tagColor } from '@/features/day/DayParts'
 import type { Task, TaskPriority, TaskStatus } from '@/types'
+import { closedTasks, formatDue, groupOpen, isOverdue } from './tasksDue'
 
-const PRIORITY_COLORS: Record<TaskPriority, string> = {
-  urgent: 'text-red-600 bg-red-50',
-  high: 'text-orange-600 bg-orange-50',
-  medium: 'text-yellow-600 bg-yellow-50',
-  low: 'text-gray-500 bg-gray-50',
-}
+type View = 'open' | 'done'
 
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: 'To Do',
-  in_progress: 'In Progress',
-  done: 'Done',
-  cancelled: 'Cancelled',
-}
-
-
-function TaskCard({
-  task,
-  onToggle,
-  onDelete,
-}: {
-  task: Task
-  onToggle: () => void
-  onDelete: () => void
-}) {
-  const overdue = isOverdue(task)
+function TaskRow({ task, onToggle, onEdit, onDelete }: { task: Task; onToggle: () => void; onEdit: () => void; onDelete: () => void }) {
   const done = task.status === 'done'
-
+  const closed = done || task.status === 'cancelled'
+  const overdue = isOverdue(task)
   return (
-    <div
-      className={clsx(
-        'group flex items-start gap-3 p-4 rounded-xl border transition-colors bg-paper',
-        overdue
-          ? 'border-red-300 ring-1 ring-red-300'
-          : 'border-gray-200',
-        done && 'opacity-60',
-      )}
-    >
-      <button
-        onClick={onToggle}
-        className="mt-0.5 shrink-0 text-gray-400 hover:text-brand-600 transition-colors"
-      >
-        {done ? <CheckSquare size={18} className="text-brand-600" /> : <Square size={18} />}
-      </button>
-
-      <div className="flex-1 min-w-0">
-        <p className={clsx('text-sm font-medium text-gray-900', done && 'line-through')}>
-          {task.title}
-        </p>
-        {task.description && (
-          <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{task.description}</p>
-        )}
-        <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <span className={clsx('text-xs font-medium px-2 py-0.5 rounded-full', PRIORITY_COLORS[task.priority])}>
-            {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
-          </span>
-          <span className="text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-            {STATUS_LABELS[task.status]}
-          </span>
-          {task.due_date && (
-            <span className={clsx('flex items-center gap-1 text-[10px]', overdue ? 'text-red-500' : 'text-gray-400')}>
-              <Calendar size={10} />
+    <li className="group flex items-start gap-1 border-b border-rule">
+      <Checkbox checked={done} onChange={onToggle} label={done ? `Mark “${task.title}” not done` : `Mark “${task.title}” done`} />
+      <button type="button" onClick={onEdit} aria-label={`Edit “${task.title}”`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-input py-2 text-left">
+        <span className={clsx('w-full break-words', closed && 'text-muted line-through')}>{task.title}</span>
+        {task.description && !closed && <span className="line-clamp-1 w-full break-all text-sm text-ink-2">{task.description}</span>}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2 empty:hidden">
+          {task.due_date && !closed && (
+            <span className={clsx('inline-flex items-center gap-1', overdue && 'font-medium text-error')}>
+              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
               {formatDue(task.due_date)}
-              {overdue && ' overdue'}
             </span>
           )}
-          {task.tags?.map((tag) => (
-            <span key={tag.id} className="text-[10px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">
-              #{tag.name}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <button
-        onClick={onDelete}
-        className="opacity-0 group-hover:opacity-100 p-1 rounded text-gray-400 hover:text-red-500 transition-all shrink-0"
-      >
-        <Trash2 size={14} />
+          {!closed && (task.priority === 'urgent' || task.priority === 'high') && <span className="font-medium text-accent-text">{task.priority === 'urgent' ? 'Urgent' : 'High'}</span>}
+          {task.status === 'in_progress' && <span>In progress</span>}
+          {task.status === 'cancelled' && <span>Cancelled</span>}
+          {task.tags?.map((tag) => <Chip key={tag.id} color={tagColor(tag.color)}>{tag.name}</Chip>)}
+        </span>
       </button>
-    </div>
+      <button type="button" onClick={onDelete} aria-label={`Delete “${task.title}”`} className="reveal mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-input text-muted hover:bg-paper-3 hover:text-error">
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </li>
   )
 }
 
-const FILTERS: { label: string; status?: TaskStatus | 'overdue' }[] = [
-  { label: 'All' },
-  { label: 'To Do', status: 'todo' },
-  { label: 'In Progress', status: 'in_progress' },
-  { label: 'Done', status: 'done' },
-  { label: 'Overdue', status: 'overdue' },
-]
-
-export default function Tasks() {
-  const { success, error } = useToast()
+/** Creates a task, or edits the one given. */
+function TaskForm({ task, onDone, onDelete }: { task: Task | null; onDone: () => void; onDelete: () => void }) {
   const qc = useQueryClient()
-  const [filter, setFilter] = useState<string>('All')
-  const [createOpen, setCreateOpen] = useState(false)
-  const [deleteId, setDeleteId] = useState<string | null>(null)
-
+  const toast = useToast()
   const [form, setForm] = useState({
-    title: '',
-    description: '',
-    priority: 'medium' as TaskPriority,
-    due_date: '',
+    title: task?.title ?? '',
+    description: task?.description ?? '',
+    status: task?.status ?? ('todo' as TaskStatus),
+    priority: task?.priority ?? ('medium' as TaskPriority),
+    due_date: task ? task.due_date ?? '' : todayString(),
   })
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
-  const { data: tasks = [] } = useQuery<Task[]>({
-    queryKey: ['tasks'],
-    queryFn: tasksApi.list,
-  })
-
-  const filteredTasks = tasks.filter((t) => {
-    if (filter === 'All') return true
-    if (filter === 'Overdue') return isOverdue(t)
-    return STATUS_LABELS[t.status] === filter
-  })
-
-  // Sort: urgent first, then by due date
-  const sorted = [...filteredTasks].sort((a, b) => {
-    const pOrder = { urgent: 0, high: 1, medium: 2, low: 3 }
-    const pd = pOrder[a.priority] - pOrder[b.priority]
-    if (pd !== 0) return pd
-    if (!a.due_date && !b.due_date) return 0
-    if (!a.due_date) return 1
-    if (!b.due_date) return -1
-    return a.due_date.localeCompare(b.due_date)
-  })
-
-  const createTask = useMutation({
-    mutationFn: () =>
-      tasksApi.create({
-        title: form.title.trim(),
-        description: form.description.trim() || undefined,
-        priority: form.priority,
-        due_date: form.due_date || undefined,
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tasks'] })
-      setCreateOpen(false)
-      setForm({ title: '', description: '', priority: 'medium', due_date: '' })
-      success('Task created')
-    },
-    onError: () => error('Failed to create task'),
-  })
-
-  const toggleTask = useMutation({
-    mutationFn: (task: Task) =>
-      tasksApi.update(task.id, { status: task.status === 'done' ? 'todo' : 'done' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks'] }),
-    onError: () => error('Failed to update task'),
-  })
-
-  const deleteTask = useMutation({
-    mutationFn: (id: string) => tasksApi.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tasks'] })
-      setDeleteId(null)
-      success('Task deleted')
-    },
-    onError: () => error('Failed to delete task'),
-  })
-
-  const overdueCnt = tasks.filter(isOverdue).length
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const title = form.title.trim()
+    if (!title) return
+    setBusy(true)
+    try {
+      const { status, priority, due_date } = form
+      const description = form.description.trim()
+      if (task) await tasksApi.update(task.id, { title, description, status, priority, ...(due_date ? { due_date } : { clear_due_date: true }) })
+      else await tasksApi.create({ title, description: description || undefined, status, priority, due_date: due_date || undefined })
+      await qc.invalidateQueries({ queryKey: ['tasks'] })
+      void qc.invalidateQueries({ queryKey: ['day'] })
+      toast.success(task ? 'Task saved.' : 'Task added.')
+      onDone()
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+      setBusy(false)
+    }
+  }
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 pb-4 pt-6 lg:px-10">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-ink">Tasks</h1>
-          {overdueCnt > 0 && (
-            <p className="text-xs text-red-500 mt-0.5">
-              {overdueCnt} overdue task{overdueCnt > 1 ? 's' : ''}
-            </p>
-          )}
-        </div>
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
-          <Plus size={14} /> New task
-        </Button>
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+      <Input label="Title" autoFocus required maxLength={500} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="What needs doing?" />
+      <Textarea label="Details" rows={3} value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder="Optional" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input label="Due" type="date" value={form.due_date} onChange={(e) => set({ due_date: e.target.value })} />
+        <Select label="Priority" value={form.priority} onChange={(e) => set({ priority: e.target.value as TaskPriority })}>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </Select>
+        <Select label="Status" value={form.status} onChange={(e) => set({ status: e.target.value as TaskStatus })}>
+          <option value="todo">To do</option>
+          <option value="in_progress">In progress</option>
+          <option value="done">Done</option>
+          <option value="cancelled">Cancelled</option>
+        </Select>
       </div>
-
-      {/* Filter tabs */}
-      <div className="flex items-center gap-1 px-6 py-3 border-b border-gray-200">
-        {FILTERS.map(({ label }) => (
-          <button
-            key={label}
-            onClick={() => setFilter(label)}
-            className={clsx(
-              'px-3 py-1 rounded-full text-xs font-medium transition-colors',
-              filter === label
-                ? 'bg-brand-600 text-accent-ink'
-                : 'text-gray-500 hover:bg-gray-100',
-            )}
-          >
-            {label}
-            {label === 'Overdue' && overdueCnt > 0 && (
-              <span className="ml-1 bg-red-500 text-white rounded-full px-1.5 py-0.5 text-[9px]">
-                {overdueCnt}
-              </span>
-            )}
-          </button>
-        ))}
+      <div className="mt-2 flex items-center gap-2">
+        {task && <Button variant="danger" onClick={onDelete}>Delete</Button>}
+        <Button variant="ghost" className="ml-auto" onClick={onDone}>Cancel</Button>
+        <Button type="submit" variant="primary" busy={busy} disabled={!form.title.trim()}>{task ? 'Save' : 'Add task'}</Button>
       </div>
+    </form>
+  )
+}
 
-      {/* Task list */}
-      <div className="flex-1 overflow-y-auto px-6 py-4">
-        {sorted.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 gap-3 text-center">
-            <CheckSquare size={40} className="text-gray-300" />
-            <p className="text-sm text-gray-400">No tasks here</p>
-            <Button size="sm" variant="secondary" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} /> Create one
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 max-w-3xl">
-            {sorted.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                onToggle={() => toggleTask.mutate(task)}
-                onDelete={() => setDeleteId(task.id)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+export default function Tasks() {
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const [view, setView] = useState<View>('open')
+  const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<Task | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [quick, setQuick] = useState('')
+  const [quickBusy, setQuickBusy] = useState(false)
 
-      {/* Create modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="New Task">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (form.title.trim()) createTask.mutate()
-          }}
-          className="flex flex-col gap-4"
-        >
-          <Input
-            label="Title"
-            autoFocus
-            value={form.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder="What needs to be done?"
-          />
-          <Textarea
-            label="Description"
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            placeholder="Optional details…"
-            rows={3}
-          />
-          <div className="flex gap-3">
-            <div className="flex flex-col gap-1 flex-1">
-              <label className="text-sm font-medium text-gray-700">Priority</label>
-              <select
-                value={form.priority}
-                onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as TaskPriority }))}
-                className="rounded-lg border border-gray-300 bg-paper text-sm px-3 py-2 text-gray-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-300"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
-            <Input
-              label="Due date"
-              type="date"
-              value={form.due_date}
-              onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
-              className="flex-1"
+  const { data: tasks, isLoading, isError, refetch } = useQuery<Task[]>({ queryKey: ['tasks'], queryFn: tasksApi.list, refetchOnMount: 'always' })
+  const groups = groupOpen(tasks ?? [])
+  const closed = closedTasks(tasks ?? [])
+  const openCount = groups.reduce((n, g) => n + g.tasks.length, 0)
+
+  // The task being edited lives in the URL, so search can open one and Back closes it.
+  const editing = tasks?.find((t) => t.id === params.get('task')) ?? null
+  const edit = (id: string | null) =>
+    setParams((p) => {
+      if (id) p.set('task', id)
+      else p.delete('task')
+      return p
+    }, { replace: !id })
+
+  const reload = () => {
+    void qc.invalidateQueries({ queryKey: ['tasks'] })
+    void qc.invalidateQueries({ queryKey: ['day'] })
+  }
+
+  const setStatus = async (task: Task, status: TaskStatus) => {
+    await qc.cancelQueries({ queryKey: ['tasks'] })
+    qc.setQueryData<Task[]>(['tasks'], (all) => all?.map((t) => (t.id === task.id ? { ...t, status, updated_at: new Date().toISOString() } : t)))
+    try {
+      await tasksApi.update(task.id, { status })
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+      throw err
+    } finally {
+      reload()
+    }
+  }
+
+  const toggle = async (task: Task) => {
+    const next = task.status === 'done' ? 'todo' : 'done'
+    try {
+      await setStatus(task, next)
+      toast.success(next === 'done' ? 'Marked done.' : 'Marked not done.', { label: 'Undo', onClick: () => void setStatus(task, task.status).catch(() => undefined) })
+    } catch {
+      /* setStatus already said so */
+    }
+  }
+
+  const addQuick = async (e: FormEvent) => {
+    e.preventDefault()
+    const title = quick.trim()
+    if (!title || quickBusy) return
+    setQuickBusy(true)
+    try {
+      await tasksApi.create({ title, due_date: todayString() })
+      setQuick('')
+      setView('open')
+      reload()
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+    } finally {
+      setQuickBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!deleting) return
+    setDeleteBusy(true)
+    try {
+      await tasksApi.delete(deleting.id)
+      qc.setQueryData<Task[]>(['tasks'], (all) => all?.filter((t) => t.id !== deleting.id))
+      if (params.get('task')) edit(null)
+      setDeleting(null)
+      reload()
+      toast.success('Task deleted.')
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  const row = (task: Task) => <TaskRow key={task.id} task={task} onToggle={() => void toggle(task)} onEdit={() => edit(task.id)} onDelete={() => setDeleting(task)} />
+
+  return (
+    <div className="mx-auto w-full max-w-[860px] pb-24">
+      <PageHeader
+        title="Tasks"
+        actions={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> New task
+          </Button>
+        }
+      />
+      <div className="px-4 sm:px-6 lg:px-10">
+        <SegmentedControl<View>
+          label="Show"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'open', label: tasks ? `Open ${openCount}` : 'Open' },
+            { value: 'done', label: tasks ? `Done ${closed.length}` : 'Done' },
+          ]}
+        />
+
+        {view === 'open' && (
+          <form onSubmit={(e) => void addQuick(e)} className="mt-6 flex items-center gap-2 rounded-input border border-rule bg-paper-2 pl-3 pr-1.5 focus-within:border-focus">
+            <Plus className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <input
+              aria-label="Add a task for today"
+              placeholder="Add a task for today"
+              value={quick}
+              maxLength={500}
+              onChange={(e) => setQuick(e.target.value)}
+              className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
             />
-          </div>
-          <div className="flex justify-end gap-2 mt-2">
-            <Button variant="ghost" size="sm" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" loading={createTask.isPending} disabled={!form.title.trim()}>
-              Create
-            </Button>
-          </div>
-        </form>
-      </Modal>
+            {quick.trim() && <Button type="submit" size="sm" variant="primary" busy={quickBusy}>Add</Button>}
+          </form>
+        )}
 
-      {/* Delete confirm */}
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Task" size="sm">
-        <p className="text-sm text-gray-600 mb-4">
-          This task will be permanently deleted.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setDeleteId(null)}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            loading={deleteTask.isPending}
-            onClick={() => deleteId && deleteTask.mutate(deleteId)}
-          >
-            Delete
-          </Button>
+        <div className="mt-6">
+          {isLoading && <div className="space-y-3" role="status" aria-label="Loading">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11" />)}</div>}
+          {isError && !tasks && <ErrorState message="Couldn’t load your tasks. Check your connection and try again." onRetry={() => void refetch()} />}
+          {tasks && view === 'open' && groups.length === 0 && (
+            <EmptyState title={closed.length ? 'All done.' : 'No tasks yet.'} body="Type one above and press Enter. Tasks due today also show on today’s page." />
+          )}
+          {tasks && view === 'done' && closed.length === 0 && <EmptyState title="Nothing finished yet." body="Tasks you tick off are kept here." />}
+          {view === 'open' &&
+            groups.map((g) => (
+              <section key={g.key} aria-labelledby={`g-${g.key}`} className="mb-8">
+                <h2 id={`g-${g.key}`} className={clsx('mb-1 flex items-baseline gap-2 font-sans text-base font-semibold', g.key === 'overdue' && 'text-error')}>
+                  {g.label} <span className="num text-sm font-normal text-muted">{g.tasks.length}</span>
+                </h2>
+                <ul className="m-0 list-none p-0">{g.tasks.map(row)}</ul>
+              </section>
+            ))}
+          {view === 'done' && <ul className="m-0 list-none p-0">{closed.map(row)}</ul>}
         </div>
+      </div>
+
+      <Modal open={creating || !!editing} onClose={() => (editing ? edit(null) : setCreating(false))} title={editing ? 'Edit task' : 'New task'}>
+        <TaskForm key={editing?.id ?? 'new'} task={editing} onDone={() => (editing ? edit(null) : setCreating(false))} onDelete={() => editing && setDeleting(editing)} />
       </Modal>
+      <ConfirmModal
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        title="Delete this task?"
+        body={<>“{deleting?.title}” will be deleted for good.</>}
+        action="Delete task"
+        busy={deleteBusy}
+        onConfirm={() => void remove()}
+      />
     </div>
   )
 }

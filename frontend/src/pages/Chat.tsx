@@ -1,291 +1,146 @@
 import { useState } from 'react'
-import { useChatRuntime, AssistantChatTransport } from '@assistant-ui/react-ai-sdk'
-import {
-  AssistantRuntimeProvider,
-  ThreadPrimitive,
-  ThreadListPrimitive,
-  ThreadListItemPrimitive,
-  ComposerPrimitive,
-  MessagePrimitive,
-  useThreadListItemRuntime,
-} from '@assistant-ui/react'
-import { MessageSquare, Plus, Trash2, Globe, Bot, User } from 'lucide-react'
+import { AssistantChatTransport, useChatRuntime } from '@assistant-ui/react-ai-sdk'
+import { AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAssistantRuntime } from '@assistant-ui/react'
+import { ArrowDown, ArrowUp, Globe, Plus, Square } from 'lucide-react'
+import ReactMarkdown from 'react-markdown'
 import clsx from 'clsx'
+import { sessionFetch } from '@/api/client'
+import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Input'
+import { MODELS } from '@/lib/chatModels'
 
-const MODELS = [
-  { id: 'openai/gpt-4o-mini', label: 'GPT-4o mini' },
-  { id: 'openai/gpt-4o', label: 'GPT-4o' },
-  { id: 'openai/gpt-4.1', label: 'GPT-4.1' },
-  { id: 'anthropic/claude-sonnet-4-5', label: 'Claude Sonnet' },
-  { id: 'anthropic/claude-opus-4', label: 'Claude Opus' },
-  { id: 'meta-llama/llama-4-maverick', label: 'Llama 4 Maverick' },
-  { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-]
-
-// ─── Thread List Item ────────────────────────────────────────────────────────
-
-function ThreadItem() {
-  const runtime = useThreadListItemRuntime()
-  const state = runtime.getState()
-
+function UserMessage() {
   return (
-    <ThreadListItemPrimitive.Root
-      className={clsx(
-        'group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm transition-colors w-full',
-        state.isMain
-          ? 'bg-brand-50 text-brand-700'
-          : 'text-gray-600 hover:bg-gray-100',
-      )}
-    >
-      <ThreadListItemPrimitive.Trigger className="flex items-center gap-2 min-w-0 flex-1 text-left">
-        <MessageSquare size={13} className="shrink-0" />
-        <span className="truncate text-xs">
-          <ThreadListItemPrimitive.Title fallback="New conversation" />
-        </span>
-      </ThreadListItemPrimitive.Trigger>
-      <ThreadListItemPrimitive.Delete className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-gray-400 hover:text-red-500 p-0.5">
-        <Trash2 size={12} />
-      </ThreadListItemPrimitive.Delete>
-    </ThreadListItemPrimitive.Root>
+    <MessagePrimitive.Root className="flex justify-end py-3">
+      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-card bg-paper-3 px-4 py-2.5 text-ink">
+        <MessagePrimitive.Content />
+      </div>
+    </MessagePrimitive.Root>
   )
 }
 
-// ─── Thread List Sidebar ────────────────────────────────────────────────────
-
-function ThreadListSidebar({
-  selectedModel,
-  onModelChange,
-  webSearch,
-  onWebSearchChange,
-}: {
-  selectedModel: string
-  onModelChange: (m: string) => void
-  webSearch: boolean
-  onWebSearchChange: (v: boolean) => void
-}) {
+function MarkdownText({ text }: { text: string }) {
   return (
-    <div className="flex flex-col h-full w-64 shrink-0 border-r border-gray-200 bg-gray-50">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 h-14 border-b border-gray-200">
-        <span className="text-sm font-semibold text-gray-900">AI Chat</span>
-        <ThreadListPrimitive.New asChild>
-          <button className="flex items-center gap-1.5 text-xs bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-1.5 rounded-lg transition-colors">
-            <Plus size={13} />
-            New
-          </button>
-        </ThreadListPrimitive.New>
-      </div>
-
-      {/* Model selector */}
-      <div className="px-3 py-3 border-b border-gray-200">
-        <label className="text-xs text-gray-500 font-medium mb-1.5 block">Model</label>
-        <select
-          value={selectedModel}
-          onChange={e => onModelChange(e.target.value)}
-          className="w-full text-sm bg-paper border border-gray-200 rounded-lg px-2.5 py-1.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
-        >
-          {MODELS.map(m => (
-            <option key={m.id} value={m.id}>{m.label}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Web search toggle */}
-      <div className="px-3 py-2.5 border-b border-gray-200">
-        <button
-          onClick={() => onWebSearchChange(!webSearch)}
-          className={clsx(
-            'flex items-center gap-2 text-sm w-full px-2.5 py-1.5 rounded-lg transition-colors font-medium',
-            webSearch
-              ? 'bg-brand-50 text-brand-700'
-              : 'text-gray-600 hover:bg-gray-100',
-          )}
-        >
-          <Globe size={14} />
-          Web search {webSearch ? 'on' : 'off'}
-        </button>
-      </div>
-
-      {/* Thread list */}
-      <ThreadListPrimitive.Root>
-        <nav className="flex-1 overflow-y-auto py-2 px-2 flex flex-col gap-0.5">
-          <ThreadListPrimitive.Items components={{ ThreadListItem: ThreadItem }} />
-        </nav>
-      </ThreadListPrimitive.Root>
+    <div className="prose max-w-none break-words text-base leading-[1.7]">
+      <ReactMarkdown components={{ a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer">{children}</a> }}>{text}</ReactMarkdown>
     </div>
   )
 }
 
-// ─── Message Components ──────────────────────────────────────────────────────
-
-function UserMessage() {
+function Thinking({ status }: { status: { type: string } }) {
+  if (status.type !== 'running') return null
   return (
-    <MessagePrimitive.Root className="flex justify-end gap-3 px-4 py-2">
-      <div className="flex flex-col items-end gap-1 max-w-[75%]">
-        <div className="bg-brand-600 text-accent-ink rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed">
-          <MessagePrimitive.Content />
-        </div>
-      </div>
-      <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center shrink-0 mt-0.5">
-        <User size={13} className="text-brand-600" />
-      </div>
-    </MessagePrimitive.Root>
+    <span role="status" aria-label="Writing an answer" className="inline-flex h-7 items-center gap-1">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted" style={{ animationDelay: `${i * 160}ms` }} />
+      ))}
+    </span>
   )
 }
 
 function AssistantMessage() {
   return (
-    <MessagePrimitive.Root className="flex gap-3 px-4 py-2">
-      <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center shrink-0 mt-0.5">
-        <Bot size={13} className="text-gray-600" />
-      </div>
-      <div className="flex flex-col gap-1 max-w-[75%]">
-        <div className="bg-paper border border-gray-200 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed text-gray-900">
-          <MessagePrimitive.Content />
-        </div>
-      </div>
+    <MessagePrimitive.Root className="py-3">
+      <MessagePrimitive.Content components={{ Text: MarkdownText, Empty: Thinking }} />
     </MessagePrimitive.Root>
   )
 }
 
-// ─── Composer ────────────────────────────────────────────────────────────────
-
-function Composer() {
+function NewChat({ onNew }: { onNew: () => void }) {
+  const runtime = useAssistantRuntime()
   return (
-    <div className="border-t border-gray-200 bg-paper px-4 py-3">
-      <ComposerPrimitive.Root className="flex flex-col gap-2 bg-gray-50 rounded-2xl border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500 transition-shadow">
-        <ComposerPrimitive.Input
-          className="w-full bg-transparent px-4 pt-3 pb-2 text-sm text-gray-900 resize-none outline-none placeholder:text-gray-400 min-h-[44px] max-h-[200px]"
-          placeholder="Send a message…"
-          rows={1}
-        />
-        <div className="flex items-center justify-end px-3 pb-2">
-          <ComposerPrimitive.Send className="flex items-center justify-center w-8 h-8 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="22" y1="2" x2="11" y2="13" />
-              <polygon points="22 2 15 22 11 13 2 9 22 2" />
-            </svg>
-          </ComposerPrimitive.Send>
-        </div>
-      </ComposerPrimitive.Root>
-      <p className="text-xs text-gray-400 text-center mt-2">
-        AI can make mistakes. Check important info.
-      </p>
-    </div>
+    <ThreadPrimitive.If empty={false}>
+      <Button
+        onClick={() => {
+          onNew()
+          void runtime.threads.switchToNewThread()
+        }}
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" /> New chat
+      </Button>
+    </ThreadPrimitive.If>
   )
 }
-
-function ChatErrorBanner({
-  message,
-  onDismiss,
-}: {
-  message: string
-  onDismiss: () => void
-}) {
-  return (
-    <div className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-      <div className="flex items-start justify-between gap-3">
-        <span className="leading-relaxed">{message}</span>
-        <button
-          onClick={onDismiss}
-          className="text-xs font-medium text-red-700 hover:text-red-900"
-        >
-          Dismiss
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// ─── Main Thread Area ─────────────────────────────────────────────────────────
-
-function ChatThread({
-  errorMessage,
-  onDismissError,
-}: {
-  errorMessage: string | null
-  onDismissError: () => void
-}) {
-  return (
-    <ThreadPrimitive.Root className="flex flex-col flex-1 min-h-0">
-      {/* Empty state */}
-      <ThreadPrimitive.Empty>
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-6 py-16">
-          <div className="w-12 h-12 rounded-2xl bg-brand-100 flex items-center justify-center">
-            <MessageSquare size={22} className="text-brand-600" />
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-gray-900 mb-1">Start a conversation</h2>
-            <p className="text-sm text-gray-500">Ask anything — your messages are streamed in real time.</p>
-          </div>
-        </div>
-      </ThreadPrimitive.Empty>
-
-      {errorMessage ? <ChatErrorBanner message={errorMessage} onDismiss={onDismissError} /> : null}
-
-      {/* Messages */}
-      <ThreadPrimitive.Viewport className="flex-1 overflow-y-auto py-4 flex flex-col gap-1">
-        <ThreadPrimitive.Messages
-          components={{
-            UserMessage,
-            AssistantMessage,
-          }}
-        />
-        <ThreadPrimitive.If running>
-          <div className="flex gap-3 px-4 py-2">
-            <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-              <Bot size={13} className="text-gray-600" />
-            </div>
-            <div className="flex items-center gap-1 px-4 py-2.5 bg-paper border border-gray-200 rounded-2xl rounded-tl-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:-0.3s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:-0.15s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" />
-            </div>
-          </div>
-        </ThreadPrimitive.If>
-      </ThreadPrimitive.Viewport>
-
-      {/* Composer */}
-      <Composer />
-    </ThreadPrimitive.Root>
-  )
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Chat() {
-  const [selectedModel, setSelectedModel] = useState('openai/gpt-4o-mini')
+  const [model, setModel] = useState<string>(MODELS[0].id)
   const [webSearch, setWebSearch] = useState(false)
   const [chatError, setChatError] = useState<string | null>(null)
 
   const runtime = useChatRuntime({
-    transport: new AssistantChatTransport({
-      api: '/api/chat',
-      body: { model: selectedModel, webSearch },
-    }),
-    onError: (error) => {
-      setChatError(error.message || 'Chat request failed')
-    },
+    transport: new AssistantChatTransport({ api: '/api/chat', fetch: sessionFetch, body: { model, webSearch } }),
+    onError: () => setChatError('That didn’t go through. Try sending it again, or pick another model.'),
     onFinish: ({ isError }) => {
-      if (!isError) {
-        setChatError(null)
-      }
+      if (!isError) setChatError(null)
     },
   })
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div className="flex h-full overflow-hidden">
-        <ThreadListSidebar
-          selectedModel={selectedModel}
-          onModelChange={setSelectedModel}
-          webSearch={webSearch}
-          onWebSearchChange={setWebSearch}
-        />
-        <div className="flex-1 flex flex-col min-w-0 bg-paper">
-          <ChatThread errorMessage={chatError} onDismissError={() => setChatError(null)} />
+      <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col">
+        <header className="mx-auto flex min-h-14 w-full max-w-[760px] shrink-0 items-center gap-2 px-4 pt-3 sm:px-6">
+          <h1 className="mr-auto font-display text-2xl font-semibold tracking-[-0.03em]">Ask</h1>
+          <NewChat onNew={() => setChatError(null)} />
+        </header>
+
+        <ThreadPrimitive.Viewport className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[760px] px-4 pb-6 pt-2 sm:px-6">
+            <ThreadPrimitive.Empty>
+              <div className="py-10">
+                <p className="font-display text-xl font-semibold">What do you want to know?</p>
+                <p className="mt-2 max-w-[48ch] text-sm text-ink-2">Ask can’t see your tasks, notes or journal, so paste in anything it should work from. Chats aren’t kept once you leave this page.</p>
+              </div>
+            </ThreadPrimitive.Empty>
+            <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+          </div>
+          <ThreadPrimitive.ScrollToBottom className="sticky bottom-3 left-1/2 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-rule bg-paper text-ink shadow-float disabled:hidden" aria-label="Go to the latest message">
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+          </ThreadPrimitive.ScrollToBottom>
+        </ThreadPrimitive.Viewport>
+
+        <div className="mx-auto w-full max-w-[760px] shrink-0 px-4 pb-4 pt-2 sm:px-6">
+          {chatError && (
+            <p role="alert" className="mb-2 rounded-input bg-error-wash px-3 py-2 text-sm text-ink">{chatError}</p>
+          )}
+          <ComposerPrimitive.Root className="flex flex-col rounded-card border border-muted bg-paper-2 focus-within:border-focus">
+            <ComposerPrimitive.Input
+              autoFocus
+              aria-label="Your question"
+              rows={1}
+              placeholder="Ask anything"
+              className="max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-base text-ink outline-none placeholder:text-muted"
+            />
+            <div className="flex items-center gap-2 p-2">
+              <Select label="Model" hideLabel value={model} onChange={(e) => setModel(e.target.value)} className="!min-h-9 !border-transparent !bg-transparent !px-2 !text-sm hover:!bg-paper-3">
+                {MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.label}</option>
+                ))}
+              </Select>
+              <button
+                type="button"
+                aria-pressed={webSearch}
+                onClick={() => setWebSearch((v) => !v)}
+                className={clsx('inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-input px-2 text-sm', webSearch ? 'bg-paper-3 font-medium text-accent-text' : 'text-ink-2 hover:bg-paper-3 hover:text-ink')}
+              >
+                <Globe className="h-4 w-4" aria-hidden="true" />
+                <span>Web<span className="hidden sm:inline"> search</span></span>
+              </button>
+              <span className="flex-1" />
+              <ThreadPrimitive.If running={false}>
+                <ComposerPrimitive.Send aria-label="Send" className="grid h-9 w-9 shrink-0 place-items-center rounded-input bg-accent text-accent-ink disabled:cursor-not-allowed disabled:opacity-40">
+                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                </ComposerPrimitive.Send>
+              </ThreadPrimitive.If>
+              <ThreadPrimitive.If running>
+                <ComposerPrimitive.Cancel aria-label="Stop" className="grid h-9 w-9 shrink-0 place-items-center rounded-input bg-ink text-paper">
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                </ComposerPrimitive.Cancel>
+              </ThreadPrimitive.If>
+            </div>
+          </ComposerPrimitive.Root>
+          <p className="mt-2 text-center text-xs text-muted">Answers can be wrong. Check anything important.</p>
         </div>
-      </div>
+      </ThreadPrimitive.Root>
     </AssistantRuntimeProvider>
   )
 }

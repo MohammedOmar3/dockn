@@ -3,10 +3,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
-import { authApi } from '@/api/client'
+import { authApi, SIGNED_OUT_EVENT } from '@/api/client'
+import { queryClient } from '@/lib/queryClient'
+import { useUIStore } from '@/store/uiStore'
 import type { User } from '@/types'
 
 interface AuthContextValue {
@@ -44,6 +47,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh().finally(() => setIsLoading(false))
   }, [refresh])
+
+  // The session ended (expired or revoked): show the login page instead of failing requests.
+  useEffect(() => {
+    const onSignedOut = () => setUser(null)
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut)
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
+  }, [])
+
+  // One person's data must never show to the next person who signs in on this browser.
+  const userId = user?.id ?? null
+  const lastUserId = useRef<string | null>(null)
+  useEffect(() => {
+    if (lastUserId.current && lastUserId.current !== userId) {
+      queryClient.clear()
+      useUIStore.getState().reset()
+    }
+    lastUserId.current = userId
+  }, [userId])
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login({ email, password })

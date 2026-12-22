@@ -68,7 +68,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(({ label,
         id={inputId}
         aria-invalid={error ? true : undefined}
         className={clsx(
-          'w-full resize-none rounded-input border bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus',
+          'w-full resize-none rounded-input border bg-paper-2 px-3 py-2 text-base text-ink placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus',
           error ? 'border-error' : 'border-muted',
           className,
         )}
@@ -79,3 +79,32 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(({ label,
   )
 })
 Textarea.displayName = 'Textarea'
+
+interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+  label: string
+  hideLabel?: boolean
+}
+
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(({ label, hideLabel, className, id, children, ...rest }, ref) => {
+  const auto = useId()
+  const selectId = id ?? auto
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <label htmlFor={selectId} className={hideLabel ? 'visually-hidden' : 'text-sm font-medium text-ink'}>
+        {label}
+      </label>
+      <select
+        ref={ref}
+        id={selectId}
+        className={clsx(
+          'min-h-11 w-full rounded-input border border-muted bg-paper-2 px-3 text-base text-ink transition-colors hover:border-ink-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus',
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+      </select>
+    </div>
+  )
+})
+Select.displayName = 'Select'

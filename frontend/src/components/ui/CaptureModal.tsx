@@ -1,94 +1,114 @@
-import { useEffect, useRef, useState } from 'react'
-import { Zap } from 'lucide-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createPortal } from 'react-dom'
-import { captureApi } from '@/api/client'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { FileText, SquareCheck } from 'lucide-react'
+import { captureApi, tasksApi } from '@/api/client'
+import { apiErrorMessage } from '@/lib/errors'
+import { todayString } from '@/lib/dates'
+import { MOD_KEY } from '@/lib/platform'
+import type { Note } from '@/types'
 import { useUIStore } from '@/store/uiStore'
 import { useToast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
+import { Kbd, SegmentedControl } from '@/components/ui/kit'
+import { Overlay } from '@/components/ui/Modal'
 
+type Kind = 'task' | 'note'
+
+/** Catch a thought from any page: a task for today, or a note in the Inbox. */
 export function CaptureModal() {
-  const { captureOpen, setCaptureOpen } = useUIStore()
+  const { captureOpen, setCaptureOpen, selectNote } = useUIStore()
   const [text, setText] = useState('')
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const { success, error } = useToast()
-  const queryClient = useQueryClient()
+  const [kind, setKind] = useState<Kind>('task')
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const qc = useQueryClient()
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (captureOpen) {
       setText('')
-      setTimeout(() => textareaRef.current?.focus(), 50)
+      setKind('task')
     }
   }, [captureOpen])
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && captureOpen) {
-        e.preventDefault()
-        if (text.trim()) mutation.mutate()
-      }
-      if (e.key === 'Escape' && captureOpen) {
-        setCaptureOpen(false)
-      }
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [captureOpen, text, setCaptureOpen])
+  // "@task" and "@note" at the start switch the kind, for those who prefer typing it.
+  const onText = (value: string) => {
+    const m = /^@(task|note)\s/.exec(value)
+    if (m) setKind(m[1] as Kind)
+    setText(m ? value.slice(m[0].length) : value)
+  }
 
-  const mutation = useMutation({
-    mutationFn: () => captureApi.capture(text.trim()),
-    onSuccess: () => {
-      success('Captured!')
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault()
+    const value = text.trim()
+    if (!value || busy) return
+    setBusy(true)
+    try {
+      if (kind === 'task') {
+        await tasksApi.create({ title: value.replace(/\s*\n\s*/g, ' '), due_date: todayString() })
+        void qc.invalidateQueries({ queryKey: ['tasks'] })
+        toast.success('Added to today.')
+      } else {
+        const res = await captureApi.capture(`@note ${value}`)
+        const note = res.entity as Note
+        void qc.invalidateQueries({ queryKey: ['notes', note.notebook_id] })
+        toast.success('Note saved in your Inbox.', {
+          label: 'Open',
+          onClick: () => {
+            selectNote(note.notebook_id, note.id)
+            navigate('/notes')
+          },
+        })
+      }
+      void qc.invalidateQueries({ queryKey: ['day'] })
       setCaptureOpen(false)
-      queryClient.invalidateQueries({ queryKey: ['tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['notes'] })
-    },
-    onError: () => error('Failed to capture'),
-  })
+    } catch (err) {
+      toast.error(apiErrorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-  if (!captureOpen) return null
-
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] p-4">
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={() => setCaptureOpen(false)}
-      />
-      <div className="relative z-10 w-full max-w-lg bg-paper rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
-        <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-          <Zap size={16} className="text-brand-500 shrink-0" />
-          <p className="text-sm font-medium text-gray-700">Quick Capture</p>
-          <span className="ml-auto text-xs text-gray-400">
-            Start with <code className="bg-gray-100 px-1 rounded">@task</code> for
-            a task
-          </span>
-        </div>
-        <div className="px-4 pb-4">
-          <textarea
-            ref={textareaRef}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="What's on your mind? Use @task to capture a task…"
-            rows={4}
-            className="w-full bg-transparent text-sm text-gray-900 outline-none resize-none placeholder:text-gray-400"
+  return (
+    <Overlay open={captureOpen} onClose={() => setCaptureOpen(false)} label="Capture" align="top" className="max-w-lg">
+      <form onSubmit={(e) => void submit(e)} className="flex min-h-0 flex-col">
+        <div className="px-5 pt-5">
+          <SegmentedControl<Kind>
+            label="Capture as"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'task', label: 'Task', icon: <SquareCheck className="h-4 w-4" aria-hidden="true" /> },
+              { value: 'note', label: 'Note', icon: <FileText className="h-4 w-4" aria-hidden="true" /> },
+            ]}
           />
         </div>
-        <div className="flex justify-end gap-2 px-4 py-3 border-t border-gray-200">
-          <Button variant="ghost" size="sm" onClick={() => setCaptureOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            loading={mutation.isPending}
-            disabled={!text.trim()}
-            onClick={() => mutation.mutate()}
-          >
-            Capture
-            <kbd className="text-xs opacity-70 ml-1">⌘↵</kbd>
+        <textarea
+          autoFocus
+          aria-label={kind === 'task' ? 'Task' : 'Note'}
+          value={text}
+          rows={kind === 'task' ? 2 : 6}
+          onChange={(e) => onText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            if (e.metaKey || e.ctrlKey || (kind === 'task' && !e.shiftKey)) {
+              e.preventDefault()
+              void submit()
+            }
+          }}
+          placeholder={kind === 'task' ? 'What needs doing today?' : 'First line is the title, the rest is the note.'}
+          className="w-full resize-none bg-transparent px-5 py-4 text-base outline-none placeholder:text-muted"
+        />
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-rule px-5 py-3">
+          <span className="mr-auto text-xs text-muted">{kind === 'task' ? 'Goes on today’s page' : 'Goes in your Inbox'}</span>
+          <Button variant="ghost" onClick={() => setCaptureOpen(false)}>Cancel</Button>
+          <Button type="submit" variant="primary" busy={busy} disabled={!text.trim()}>
+            {kind === 'task' ? 'Add task' : 'Save note'}
+            <span className="hidden sm:inline-flex"><Kbd>{kind === 'task' ? '↵' : `${MOD_KEY} ↵`}</Kbd></span>
           </Button>
         </div>
-      </div>
-    </div>,
-    document.body,
+      </form>
+    </Overlay>
   )
 }

@@ -4,6 +4,9 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
 import clsx from 'clsx'
+import { Button } from '@/components/ui/Button'
+import { Kbd } from '@/components/ui/kit'
+import { isEmptyDoc } from './entries'
 import { FileText, Image as ImageIcon, PenTool, SquareCheck } from 'lucide-react'
 
 export type SlashKind = 'task' | 'note' | 'photo' | 'board'
@@ -27,11 +30,15 @@ interface Props {
   onChange: (doc: JSONContent) => void
   onCommand: (kind: Exclude<SlashKind, 'photo'>, title: string) => void
   onPhoto: () => void
+  /** Enter finishes the entry. Shift+Enter starts a new line. */
+  onSubmit: (doc: JSONContent) => void
+  /** The writer at the end of the day: has an Add button, and empties itself for the next entry. */
+  writer?: boolean
   autoFocus?: boolean
 }
 
 /** One journal entry: a TipTap editor with a slash menu for tasks, notes, photos and boards. */
-export function TextEntryEditor({ content, placeholder, onChange, onCommand, onPhoto, autoFocus }: Props) {
+export function TextEntryEditor({ content, placeholder, onChange, onCommand, onPhoto, onSubmit, writer, autoFocus }: Props) {
   const [menu, setMenu] = useState<{ query: string; index: number } | null>(null)
   const [prompt, setPrompt] = useState<Exclude<SlashKind, 'photo'> | null>(null)
   const [title, setTitle] = useState('')
@@ -39,6 +46,9 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
   menuRef.current = menu
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const onSubmitRef = useRef(onSubmit)
+  onSubmitRef.current = onSubmit
+  const [hasText, setHasText] = useState(() => !isEmptyDoc(content))
 
   const matches = COMMANDS.filter((c) => !menu || c.label.toLowerCase().startsWith(menu.query.toLowerCase()))
   const matchesRef = useRef(matches)
@@ -60,21 +70,40 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
   const chooseRef = useRef(choose)
   chooseRef.current = choose
 
+  // Emptying the same editor, not mounting a new one, keeps the cursor (and a phone's keyboard) in place.
+  const finish = () => {
+    if (!editor) return
+    onSubmit(editor.getJSON())
+    if (!writer) return
+    editor.chain().clearContent(false).focus().run()
+    setHasText(false)
+  }
+  const finishRef = useRef(finish)
+  finishRef.current = finish
+
   const editor = useEditor({
     extensions: [StarterKit, Link.configure({ openOnClick: true }), Placeholder.configure({ placeholder: placeholder ?? 'Write…' })],
     content: content ?? undefined,
     autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: {
-        class: 'day-editor prose max-w-[64ch] text-base leading-[1.7] text-ink focus:outline-none',
+        class: 'day-editor prose max-w-[64ch] break-words text-base leading-[1.7] text-ink focus:outline-none [&>:first-child]:mt-0 [&>:last-child]:mb-0',
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': placeholder ?? 'Journal entry',
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (view, event) => {
         const m = menuRef.current
-        if (!m) return false
         const list = matchesRef.current
+        if (!m || list.length === 0) {
+          if (event.key !== 'Enter' || event.shiftKey || event.isComposing || view.composing) return false
+          // Lists, headings and code keep their own Enter; plain text is finished by it.
+          const { $from } = view.state.selection
+          const plain = $from.depth === 1 && $from.parent.type.name === 'paragraph'
+          if (!plain && !event.metaKey && !event.ctrlKey) return false
+          finishRef.current()
+          return true
+        }
         if (event.key === 'ArrowDown') {
           setMenu({ ...m, index: (m.index + 1) % Math.max(list.length, 1) })
           return true
@@ -98,6 +127,7 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
       const text = e.state.selection.$from.parent.textContent
       const m = /^\/(\w*)$/.exec(text)
       setMenu(m ? { query: m[1], index: 0 } : null)
+      setHasText(!e.isEmpty)
       onChangeRef.current(e.getJSON())
     },
   })
@@ -110,10 +140,10 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
   }
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1">
       <EditorContent editor={editor} />
       {menu && matches.length > 0 && (
-        <ul role="listbox" aria-label="Insert" className="absolute left-0 top-full z-20 mt-1 w-64 rounded-card bg-paper p-1 shadow-float outline outline-1 outline-rule">
+        <ul ref={(el) => el?.scrollIntoView?.({ block: 'nearest' })} role="listbox" aria-label="Insert" className="m-0 list-none scroll-mb-4 absolute left-0 top-full z-20 mt-1 w-64 rounded-card bg-paper p-1 shadow-float outline outline-1 outline-rule">
           <li className="px-3 py-1.5 text-xs text-muted" aria-hidden="true">Insert</li>
           {matches.map((c, i) => (
             <li key={c.kind} role="option" aria-selected={i === menu.index}>
@@ -131,6 +161,12 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
           ))}
         </ul>
       )}
+      {writer && hasText && !prompt && !menu && (
+        <div className="mt-2 flex items-center gap-3">
+          <Button size="sm" variant="primary" onMouseDown={(e) => e.preventDefault()} onClick={finish}>Add entry</Button>
+          <span className="hidden text-xs text-muted sm:inline"><Kbd>Enter</Kbd> to add, <Kbd>Shift Enter</Kbd> for a new line</span>
+        </div>
+      )}
       {prompt && (
         <form
           className="mt-2 flex max-w-md items-center gap-2"
@@ -145,12 +181,14 @@ export function TextEntryEditor({ content, placeholder, onChange, onCommand, onP
             placeholder={PROMPTS[prompt]}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setPrompt(null)}
-            className="min-h-9 flex-1 rounded-input border border-muted bg-paper-2 px-3 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus"
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              setPrompt(null)
+              editor?.commands.focus('end')
+            }}
+            className="min-h-9 min-w-0 flex-1 rounded-input border border-muted bg-paper-2 px-3 text-base text-ink sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus"
           />
-          <button type="submit" className="min-h-9 rounded-input border border-[color-mix(in_oklab,var(--color-accent)_70%,var(--color-ink))] bg-accent px-3 text-sm font-medium text-accent-ink">
-            Add
-          </button>
+          <Button type="submit" variant="primary">Add</Button>
         </form>
       )}
     </div>

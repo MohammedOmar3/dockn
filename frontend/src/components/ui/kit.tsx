@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Check } from 'lucide-react'
 import { Button } from './Button'
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-rule px-1 py-0.5 font-mono text-[0.75rem] leading-none text-muted">{children}</kbd>
+  return <kbd className="whitespace-nowrap rounded border border-current px-1 py-0.5 font-mono text-[0.6875rem] leading-none opacity-70">{children}</kbd>
 }
 
 export function Chip({ color = 'slate', children }: { color?: string; children: ReactNode }) {
@@ -18,8 +18,33 @@ export function Chip({ color = 'slate', children }: { color?: string; children: 
   )
 }
 
+/** A tick box with a finger-sized target around it. */
+export function Checkbox({ checked, onChange, label, id }: { checked: boolean; onChange: () => void; label?: string; id?: string }) {
+  return (
+    <span className="relative -ml-3 grid h-11 w-11 shrink-0 place-items-center">
+      <input
+        id={id}
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={onChange}
+        className="grid h-[18px] w-[18px] cursor-pointer appearance-none place-items-center rounded-[5px] border-[1.5px] border-muted bg-paper before:absolute before:inset-0 before:content-[''] checked:border-accent checked:bg-accent checked:after:h-[5px] checked:after:w-[9px] checked:after:-translate-y-px checked:after:-rotate-45 checked:after:border-b-2 checked:after:border-l-2 checked:after:border-accent-ink checked:after:content-['']"
+      />
+    </span>
+  )
+}
+
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={clsx('animate-pulse rounded-input bg-paper-3', className)} />
+}
+
+/** Shown while a page's code loads. Waits a moment so quick loads don't flash. */
+export function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading" className="flex h-full min-h-40 items-center justify-center">
+      <span className="keep-motion h-6 w-6 animate-spin rounded-full border-2 border-rule border-t-accent" />
+    </div>
+  )
 }
 
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
@@ -48,7 +73,7 @@ interface SegOption<T extends string> {
 }
 
 export function SegmentedControl<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: SegOption<T>[]; onChange: (v: T) => void }) {
-  const name = `seg-${label.toLowerCase().replace(/\s+/g, '-')}`
+  const name = `seg-${useId()}-${label.toLowerCase().replace(/\s+/g, '-')}`
   return (
     <fieldset className="inline-flex rounded-input border border-rule bg-paper-2 p-0.5">
       <legend className="visually-hidden">{label}</legend>
