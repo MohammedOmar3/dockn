@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_drafts SET content = $2, state = 'applied', result = $3, undo = $4, applied_at = NOW() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "522bd9fc58a731cee8e6be45e628b9a63d2169bb75b82518bc8ddacd8091e1db"
+}

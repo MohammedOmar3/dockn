@@ -178,18 +178,7 @@ async fn delete_task(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let result = sqlx::query!(
-        "DELETE FROM tasks WHERE id = $1 AND user_id = $2",
-        id,
-        auth.user_id
-    )
-    .execute(&state.pool)
-    .await?;
-
-    if result.rows_affected() == 0 {
-        return Err(AppError::NotFound);
-    }
-
+    items::delete_task(&mut *state.pool.acquire().await?, auth.user_id, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

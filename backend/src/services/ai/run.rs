@@ -20,12 +20,14 @@ use uuid::Uuid;
 
 use super::{
     chats::{self, title_of, ChatView},
+    drafts,
     history,
     openrouter::{search_words, ChatRequest, Delta, LlmError, OpenRouter, ToolCall, Turn, ANSWER_TOKENS},
     prompt,
-    refs::{read_label, Refs},
+    refs::{read_label, ItemKind, Refs},
     tools::{self, mistake, DataSource, ToolCtx, ToolOutput},
     usage::{self, Reservation},
+    without_nul,
 };
 use crate::{
     config::Config,
@@ -343,6 +345,9 @@ impl Run {
         if call.name == "web_search" && self.settings.web_search {
             return self.web_search(&call.arguments).await;
         }
+        if tools::is_draft(&call.name, &self.settings) {
+            return self.draft(call).await;
+        }
         self.status(match call.name.as_str() {
             "list_tasks" => "Reading your tasks",
             "read_note" => "Reading a note",
@@ -367,6 +372,21 @@ impl Run {
             self.add_read(&out.refs);
         }
         Ok(out)
+    }
+
+    /// Shows the user a draft. This is as close as the model gets to saving something.
+    async fn draft(&mut self, call: &ToolCall) -> AppResult<ToolOutput> {
+        self.status("Writing a draft");
+        let stored = drafts::store(&self.state.pool, self.user_id, self.chat_id, &mut self.refs, &call.name, &call.arguments).await?;
+        let draft_id = match stored {
+            Ok(id) => id,
+            Err(why) => return Ok(mistake(why)),
+        };
+        if !self.parts.contains(&Part::Draft { draft_id }) {
+            self.parts.push(Part::Draft { draft_id });
+        }
+        let name = self.refs.name(ItemKind::Draft, draft_id);
+        Ok(ToolOutput { json: json!({ "draft": name, "state": "Shown to the user, who can edit, add or cancel it. Nothing is saved yet." }), ..Default::default() })
     }
 
     async fn web_search(&mut self, args: &str) -> AppResult<ToolOutput> {
@@ -524,15 +544,5 @@ async fn settle_later(state: Arc<AppState>, reserved: Reservation, seen: Arc<Mut
     }
     if let Err(e) = usage::settle(&state.pool, reserved, cost).await {
         tracing::error!(error = %e, "The cost of a stopped answer could not be saved");
-    }
-}
-
-/// Postgres can't store the character U+0000.
-fn without_nul(value: Value) -> Value {
-    match value {
-        Value::String(s) if s.contains('\0') => s.replace('\0', "").into(),
-        Value::Array(list) => list.into_iter().map(without_nul).collect(),
-        Value::Object(map) => map.into_iter().map(|(k, v)| (k, without_nul(v))).collect::<serde_json::Map<_, _>>().into(),
-        other => other,
     }
 }

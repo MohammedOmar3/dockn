@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM notebooks b WHERE id = $1 AND user_id = $2 AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.notebook_id = b.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e286fc7639acbd740845c42f12c00aaf672c4862d88617b432f740faaeeb5b84"
+}

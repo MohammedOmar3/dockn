@@ -97,6 +97,14 @@ pub async fn update_task(c: &mut PgConnection, user_id: Uuid, id: Uuid, dto: Upd
     Ok(task)
 }
 
+pub async fn delete_task(c: &mut PgConnection, user_id: Uuid, id: Uuid) -> AppResult<()> {
+    let result = sqlx::query!("DELETE FROM tasks WHERE id = $1 AND user_id = $2", id, user_id).execute(c).await?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
 pub async fn create_notebook(c: &mut PgConnection, user_id: Uuid, dto: CreateNotebookDto) -> AppResult<Notebook> {
     valid(&dto)?;
     let max_order = sqlx::query_scalar!(

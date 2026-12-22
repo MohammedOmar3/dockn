@@ -6,7 +6,7 @@ use axum::{
     http::StatusCode,
     response::{
         sse::{Event as SseEvent, KeepAlive, Sse},
-        IntoResponse,
+        IntoResponse, Response,
     },
     routing::{get, post, put},
     Json, Router,
@@ -20,10 +20,11 @@ use uuid::Uuid;
 use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
-    models::ai::AiSettings,
+    models::ai::{AiSettings, DraftContent},
     routes::days::day_bounds,
     services::ai::{
         chats::{self, ChatEntry, ChatView, SettingsPatch},
+        drafts::{self, ApplyOutcome, DraftView},
         openrouter::ANSWER_TOKENS,
         run,
         usage::{self, CAP_MICROS},
@@ -43,6 +44,9 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/chats/:id", get(get_chat).delete(delete_chat))
         .route("/chats/:id/messages", post(send_message))
         .route("/chats/:id/stop", post(stop))
+        .route("/drafts/:id/apply", post(apply_draft))
+        .route("/drafts/:id/cancel", post(cancel_draft))
+        .route("/drafts/:id/undo", post(undo_draft))
 }
 
 fn timezone(name: &str) -> AppResult<Tz> {
@@ -193,6 +197,33 @@ async fn delete_all(State(state): State<Arc<AppState>>, auth: AuthUser) -> AppRe
         state.ai.cancel(id);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+struct ApplyBody {
+    /// The draft as the user left it.
+    content: DraftContent,
+    #[serde(default)]
+    overwrite: bool,
+}
+
+/// The only way anything docknAI wrote gets saved.
+async fn apply_draft(State(state): State<Arc<AppState>>, auth: AuthUser, Path(id): Path<Uuid>, Json(body): Json<ApplyBody>) -> AppResult<Response> {
+    Ok(match drafts::apply(&state.pool, auth.user_id, id, body.content, body.overwrite).await? {
+        ApplyOutcome::Applied(view) => Json(view).into_response(),
+        ApplyOutcome::Changed(changed) => {
+            let body = serde_json::json!({ "error": "These tasks were edited since the draft was written", "changed": changed });
+            (StatusCode::CONFLICT, Json(body)).into_response()
+        }
+    })
+}
+
+async fn cancel_draft(State(state): State<Arc<AppState>>, auth: AuthUser, Path(id): Path<Uuid>) -> AppResult<Json<DraftView>> {
+    Ok(Json(drafts::cancel(&state.pool, auth.user_id, id).await?))
+}
+
+async fn undo_draft(State(state): State<Arc<AppState>>, auth: AuthUser, Path(id): Path<Uuid>) -> AppResult<Json<DraftView>> {
+    Ok(Json(drafts::undo(&state.pool, auth.user_id, id).await?))
 }
 
 #[cfg(test)]

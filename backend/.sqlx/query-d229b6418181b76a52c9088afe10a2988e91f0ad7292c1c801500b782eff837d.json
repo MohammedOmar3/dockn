@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT state AS \"state: DraftState\", undo, applied_at FROM ai_drafts WHERE id = $1 AND user_id = $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state: DraftState",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "undo",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "applied_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "d229b6418181b76a52c9088afe10a2988e91f0ad7292c1c801500b782eff837d"
+}

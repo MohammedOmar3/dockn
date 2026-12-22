@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::refs::{lookup, mentioned, ItemView, Refs};
+use super::{
+    drafts::{self, DraftView},
+    refs::{lookup, mentioned, ItemView, Refs},
+};
 use crate::{
     error::{AppError, AppResult},
     models::ai::{AiModel, AiSettings, MessageStatus, Part},
@@ -17,6 +20,7 @@ pub struct ChatView {
     pub id: Uuid,
     pub title: String,
     pub messages: Vec<MessageView>,
+    pub drafts: BTreeMap<Uuid, DraftView>,
     /// Every item the chat names, as it is right now.
     pub items: BTreeMap<String, ItemView>,
 }
@@ -69,7 +73,8 @@ pub async fn view(pool: &PgPool, user_id: Uuid, chat_id: Uuid) -> AppResult<Chat
         .collect();
     let refs: Refs = serde_json::from_value(chat.refs).unwrap_or_default();
     let items = lookup(pool, user_id, &refs, Some(&names)).await?;
-    Ok(ChatView { id: chat_id, title: chat.title, messages, items })
+    let drafts = drafts::views(pool, user_id, Some(chat_id), None).await?;
+    Ok(ChatView { id: chat_id, title: chat.title, messages, drafts, items })
 }
 
 /// The newest chats, or the newest that contain `query` in the title or in what was said.

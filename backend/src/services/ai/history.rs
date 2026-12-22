@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use super::{
+    drafts::DraftResult,
     refs::{lookup, mentioned, ItemKind, Refs},
     tools::DataSource,
 };
@@ -25,6 +26,7 @@ pub struct History {
 struct Draft {
     content: DraftContent,
     state: DraftState,
+    result: DraftResult,
 }
 
 pub async fn build(pool: &PgPool, user_id: Uuid, chat_id: Uuid, settings: &AiSettings, refs: &mut Refs) -> AppResult<History> {
@@ -35,14 +37,14 @@ pub async fn build(pool: &PgPool, user_id: Uuid, chat_id: Uuid, settings: &AiSet
     .fetch_all(pool)
     .await?;
     let drafts: HashMap<Uuid, Draft> = sqlx::query!(
-        r#"SELECT id, content, state AS "state: DraftState" FROM ai_drafts WHERE chat_id = $1 AND user_id = $2"#,
+        r#"SELECT id, content, state AS "state: DraftState", result FROM ai_drafts WHERE chat_id = $1 AND user_id = $2"#,
         chat_id,
         user_id
     )
     .fetch_all(pool)
     .await?
     .into_iter()
-    .filter_map(|r| Some((r.id, Draft { content: serde_json::from_value(r.content).ok()?, state: r.state })))
+    .filter_map(|r| Some((r.id, Draft { content: serde_json::from_value(r.content).ok()?, state: r.state, result: r.result.and_then(|x| serde_json::from_value(x).ok()).unwrap_or_default() })))
     .collect();
 
     // Newest first, until it is full. One turn is an answer with the drafts it made.
@@ -125,10 +127,15 @@ fn answer(parts: Vec<Part>, used: &[String], settings: &AiSettings, drafts: &Has
                 let (tool, args) = arguments(&draft.content, refs);
                 calls.push(json!({ "id": call_id, "type": "function", "function": { "name": tool, "arguments": args.to_string() } }));
                 let state = match draft.state {
-                    DraftState::Pending => "It waits for the user to add it.",
-                    DraftState::Applied => "The user added it.",
-                    DraftState::Cancelled => "The user cancelled it.",
-                    DraftState::Undone => "The user added it and then took it back.",
+                    DraftState::Pending => "It waits for the user to add it.".into(),
+                    DraftState::Applied => {
+                        let tasks = draft.result.tasks.iter().map(|id| (ItemKind::Task, id));
+                        let notes = draft.result.notes.iter().map(|id| (ItemKind::Note, id));
+                        let made: Vec<String> = tasks.chain(notes).map(|(kind, id)| format!("[[{}]]", refs.name(kind, id))).collect();
+                        format!("The user added it. It is now {}.", if made.is_empty() { "done".into() } else { made.join(", ") })
+                    }
+                    DraftState::Cancelled => "The user cancelled it.".into(),
+                    DraftState::Undone => "The user added it and then took it back.".to_string(),
                 };
                 results.push(json!({ "role": "tool", "tool_call_id": call_id, "content": format!("Shown to the user as {name}. {state}") }));
             }

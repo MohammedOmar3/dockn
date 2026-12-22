@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_drafts SET state = 'undone', undo = NULL WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f0a01e84f0b5c9acbf69d0aee8de332a21567eb782cc37ad36911f4bc8cdd3c9"
+}

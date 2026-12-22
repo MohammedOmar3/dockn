@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_drafts SET undo = NULL WHERE undo IS NOT NULL AND applied_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4778e318dbd341bde45998f60d46dc00f605ffa756895cfbdeef3fedc4bd3745"
+}

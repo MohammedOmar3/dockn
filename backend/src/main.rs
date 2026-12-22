@@ -92,6 +92,17 @@ async fn main() -> anyhow::Result<()> {
     let ai = services::ai::run::AiState::new(&config);
     let state = Arc::new(AppState { pool, config: config.clone(), storage, ai });
 
+    let pool = state.pool.clone();
+    tokio::spawn(async move {
+        let mut hourly = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            hourly.tick().await;
+            if let Err(e) = services::ai::drafts::forget_old_undo(&pool).await {
+                tracing::error!(error = %e, "Old undo data could not be erased");
+            }
+        }
+    });
+
     let app = app(state);
 
     let addr = format!("0.0.0.0:{}", config.port);

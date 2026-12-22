@@ -123,7 +123,62 @@ pub fn definitions(s: &AiSettings) -> Vec<Value> {
             &["query"],
         ));
     }
+    let replaces = json!({ "type": "string", "description": "The name of a draft the user has not added yet, such as d1, to change it instead of making another" });
+    let priority = json!({ "type": "string", "enum": ["low", "medium", "high", "urgent"] });
+    tools.push(tool(
+        "draft_tasks",
+        "Shows the user new tasks to add. Saves nothing.",
+        json!({
+            "tasks": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "object", "required": ["title"], "properties": {
+                "title": { "type": "string" },
+                "description": { "type": "string", "description": "Only what the title can't hold" },
+                "priority": priority,
+                "due_date": date("When it is due")
+            } } },
+            "replaces": replaces
+        }),
+        &["tasks"],
+    ));
+    tools.push(tool(
+        "draft_notes",
+        "Shows the user new notes to add to a notebook. A notebook with that name is used, or made if there is none. Saves nothing.",
+        json!({
+            "notebook": { "type": "string", "description": "The notebook's name" },
+            "notes": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "object", "required": ["title", "markdown"], "properties": {
+                "title": { "type": "string" },
+                "markdown": { "type": "string", "description": "The whole note as Markdown, without the title. Write item titles as plain text here, not as names like t1." }
+            } } },
+            "replaces": replaces
+        }),
+        &["notebook", "notes"],
+    ));
+    if s.read_tasks {
+        tools.push(tool(
+            "draft_task_changes",
+            "Shows the user changes to tasks that exist: edit, finish, reopen or delete them. Saves nothing.",
+            json!({
+                "changes": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "object", "required": ["ref", "action"], "properties": {
+                    "ref": { "type": "string", "description": "The task's name, such as t1" },
+                    "action": { "type": "string", "enum": ["update", "delete"] },
+                    "set": { "type": "object", "description": "For update: only the fields that change", "properties": {
+                        "title": { "type": "string" },
+                        "description": { "type": "string" },
+                        "status": { "type": "string", "enum": ["todo", "in_progress", "done", "cancelled"] },
+                        "priority": priority,
+                        "due_date": { "type": ["string", "null"], "description": "YYYY-MM-DD, or null for no date" }
+                    } }
+                } } },
+                "replaces": replaces
+            }),
+            &["changes"],
+        ));
+    }
     tools
+}
+
+/// Whether this is a draft tool the model was offered.
+pub fn is_draft(name: &str, s: &AiSettings) -> bool {
+    matches!(name, "draft_tasks" | "draft_notes") || (name == "draft_task_changes" && s.read_tasks)
 }
 
 /// Runs a reading tool. Mistakes by the model come back as an `error` it can read; only trouble with the
@@ -572,10 +627,13 @@ mod tests {
     #[sqlx::test]
     async fn a_switched_off_source_is_never_offered_or_read(pool: PgPool) {
         let mut w = World::new(pool).await;
-        assert_eq!(names(&w.settings), ["list_tasks", "search", "read_note", "list_notebooks", "read_day", "list_boards", "web_search"]);
+        assert_eq!(
+            names(&w.settings),
+            ["list_tasks", "search", "read_note", "list_notebooks", "read_day", "list_boards", "web_search", "draft_tasks", "draft_notes", "draft_task_changes"]
+        );
 
         w.settings = AiSettings { read_notes: false, read_boards: false, web_search: false, ..Default::default() };
-        assert_eq!(names(&w.settings), ["list_tasks", "search", "read_day"]);
+        assert_eq!(names(&w.settings), ["list_tasks", "search", "read_day", "draft_tasks", "draft_notes", "draft_task_changes"]);
         assert!(w.read("list_notebooks", json!({})).await.json["error"].is_string());
         assert!(w.read("list_boards", json!({})).await.json["error"].is_string());
         let found = w.read("search", json!({ "query": "tent" })).await;
@@ -593,7 +651,8 @@ mod tests {
         assert!(day.json.to_string().contains("Mine tent note"));
 
         w.settings = AiSettings { read_tasks: false, read_notes: false, read_journal: false, read_boards: false, web_search: true, model: w.settings.model };
-        assert_eq!(names(&w.settings), ["web_search"]);
+        assert_eq!(names(&w.settings), ["web_search", "draft_tasks", "draft_notes"]);
+        assert!(!is_draft("draft_task_changes", &w.settings));
         for (name, args) in [("search", json!({ "query": "tent" })), ("read_day", json!({ "date": "2026-12-21" })), ("list_tasks", json!({ "match": "open" }))] {
             assert!(w.read(name, args).await.json["error"].is_string(), "{name}");
         }
