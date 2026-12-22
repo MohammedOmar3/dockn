@@ -6,3 +6,4 @@ pub mod note;
 pub mod tag;
 pub mod whiteboard;
 pub mod activity;
+pub mod ai;

@@ -5,6 +5,8 @@ mod middleware;
 mod models;
 mod routes;
 mod services;
+#[cfg(test)]
+mod test_util;
 mod themes;
 
 use axum::Router;
