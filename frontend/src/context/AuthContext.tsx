@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { authApi, SIGNED_OUT_EVENT } from '@/api/client'
 import { queryClient } from '@/lib/queryClient'
+import { stopAllRuns } from '@/features/ai/runs'
 import { useUIStore } from '@/store/uiStore'
 import type { User } from '@/types'
 
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const lastUserId = useRef<string | null>(null)
   useEffect(() => {
     if (lastUserId.current && lastUserId.current !== userId) {
+      stopAllRuns()
       queryClient.clear()
       useUIStore.getState().reset()
     }

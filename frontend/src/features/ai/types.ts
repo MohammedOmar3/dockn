@@ -123,3 +123,11 @@ export interface ChatView {
   drafts: Record<string, DraftView>
   items: Record<string, ItemView>
 }
+
+/** What arrives while an answer is written. */
+export type AiEvent =
+  | { type: 'start'; user_message_id: string; message_id: string }
+  | { type: 'status'; label: string }
+  | { type: 'text'; delta: string }
+  | { type: 'done'; chat: ChatView }
+  | { type: 'error'; code: 'limit' | 'busy' | 'setup' | 'refused' | 'broken'; message: string }
