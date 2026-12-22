@@ -257,9 +257,9 @@ export function SettingsDialog() {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => go(id)}
-                className={clsx('flex min-h-9 items-center gap-3 whitespace-nowrap rounded-input px-2 text-left text-sm text-ink-2 hover:bg-paper-3 hover:text-ink', tab === id && 'bg-paper font-medium text-ink shadow-card')}
+                className={clsx('flex min-h-9 flex-1 items-center justify-center gap-3 whitespace-nowrap rounded-input px-2 text-left text-sm text-ink-2 sm:flex-none sm:justify-start hover:bg-paper-3 hover:text-ink', tab === id && 'bg-paper font-medium text-ink shadow-card')}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                <Icon className="hidden h-4 w-4 sm:block" aria-hidden="true" />
                 {label}
               </button>
             ))}

@@ -18,7 +18,9 @@ function split(text: string): Node[] {
   const out: Node[] = []
   let from = 0
   for (const match of text.matchAll(NAMES)) {
-    if (match.index > from) out.push({ type: 'text', value: text.slice(from, match.index) })
+    // Models put a space before a source number. The number belongs to the word before it.
+    const before = match[2] ? text.slice(from, match.index).replace(/[ \t]+$/, '') : text.slice(from, match.index)
+    if (before) out.push({ type: 'text', value: before })
     out.push(match[1] ? drawn('span', 'dataItem', match[1]) : drawn('sup', 'dataSource', match[2]))
     from = match.index + match[0].length
   }

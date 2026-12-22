@@ -95,6 +95,11 @@ describe('Answer', () => {
     expect(screen.getByRole('link', { name: /First source\s*example\.org/ })).toBeTruthy()
   })
 
+  it('sets source numbers close to the words they belong to', () => {
+    const { container } = say('Fixed in 2.1 [1]. Two [1] [1] more, and [1] at the end. See [[t2]] [1]', sources)
+    expect(container.querySelector('p')!.textContent).toBe('Fixed in 2.11. Two11 more, and1 at the end. See Reply to the landlord1')
+  })
+
   it('loads no images and runs no HTML', () => {
     const { container } = say('![a chart](https://evil.example/x.png?q=secret) <img src="https://evil.example/y.png"> <script>alert(1)</script>\n\n[x](javascript:alert(1))')
     expect(container.querySelectorAll('img, script, iframe, a')).toHaveLength(0)
