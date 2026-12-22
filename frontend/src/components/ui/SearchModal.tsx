@@ -4,6 +4,7 @@ import { FileText, ListChecks, MessageSquare, NotebookPen, PenTool, Search, Squa
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { searchApi } from '@/api/client'
+import { useDebounce } from '@/hooks/useDebounce'
 import { useUIStore } from '@/store/uiStore'
 import { dayHref, dayLabel } from '@/lib/dates'
 import { Kbd } from '@/components/ui/kit'
@@ -26,15 +27,6 @@ interface Hit {
   detail?: string
   icon: typeof Sun
   open: () => void
-}
-
-function useDebounce<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
-  return debounced
 }
 
 /** The text with every match of the query marked. */

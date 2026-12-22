@@ -10,8 +10,8 @@ interface OverlayProps {
   onClose: () => void
   label?: string
   labelledBy?: string
-  /** Where the panel sits: in the middle, or near the top for search and capture. */
-  align?: 'center' | 'top'
+  /** Where the panel sits: in the middle, near the top for search and capture, or along the right side. */
+  align?: 'center' | 'top' | 'right'
   className?: string
   children: ReactNode
 }
@@ -21,7 +21,7 @@ export function Overlay({ open, onClose, label, labelledBy, align = 'center', cl
   const ref = useDialog(open, onClose)
   if (!open) return null
   return createPortal(
-    <div className={clsx('fixed inset-0 z-[400] flex justify-center p-4', align === 'center' ? 'items-center' : 'items-start sm:pt-[14vh]')}>
+    <div className={clsx('fixed inset-0 z-[400] flex', { center: 'items-center justify-center p-4', top: 'items-start justify-center p-4 sm:pt-[14vh]', right: 'justify-end' }[align])}>
       <div className="absolute inset-0 animate-fade-in bg-[color-mix(in_oklab,var(--color-scrim)_55%,transparent)]" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
@@ -30,7 +30,7 @@ export function Overlay({ open, onClose, label, labelledBy, align = 'center', cl
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={clsx('relative flex max-h-full w-full animate-slide-up flex-col overflow-hidden rounded-window bg-paper text-ink shadow-float outline-none', className)}
+        className={clsx('relative flex max-h-full w-full flex-col overflow-hidden bg-paper text-ink shadow-float outline-none', align === 'right' ? 'h-full animate-slide-left' : 'animate-slide-up rounded-window', className)}
       >
         {children}
       </div>

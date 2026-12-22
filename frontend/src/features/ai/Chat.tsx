@@ -145,7 +145,10 @@ export function Chat({ id, notice, onSend }: ChatProps) {
             {error}
           </p>
         )}
-        {notice ?? (
+        {/* An answer that is being written can always be stopped. */}
+        {notice && !working ? (
+          notice
+        ) : (
           <>
             <Composer
               disabled={!chat}

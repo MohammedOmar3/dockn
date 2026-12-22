@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { Image as ImageIcon, Monitor, Moon, Palette, Sun, Upload, UserRound, X } from 'lucide-react'
+import { Image as ImageIcon, MessageSquare, Monitor, Moon, Palette, Sun, Upload, UserRound } from 'lucide-react'
 import { authApi, MAX_UPLOAD_BYTES, uploadsApi } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
 import { Button } from '@/components/ui/Button'
@@ -11,38 +11,20 @@ import { SegmentedControl, ThemeSwatch } from '@/components/ui/kit'
 import { useToast } from '@/components/ui/Toast'
 import { apiErrorMessage } from '@/lib/errors'
 import { prepareImage } from '@/lib/images'
+import { AiPane } from '@/features/ai/AiPane'
 import { useAppearance } from '@/themes/ThemeProvider'
 import { THEMES, getTheme, type Mode, type ThemeKey } from '@/themes/registry'
+import { Block, PaneHead } from './parts'
 
 const TABS = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'cover', label: 'Cover', icon: ImageIcon },
+  { id: 'ai', label: 'AI', icon: MessageSquare },
   { id: 'account', label: 'Account', icon: UserRound },
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
-
-function PaneHead({ title, onClose }: { title: string; onClose: () => void }) {
-  return (
-    <div className="mb-6 flex items-center justify-between">
-      <h3 className="font-display text-xl font-semibold tracking-[-0.02em]">{title}</h3>
-      <Button size="icon" aria-label="Close settings" onClick={onClose}>
-        <X className="h-4 w-4" aria-hidden="true" />
-      </Button>
-    </div>
-  )
-}
-
-function Block({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section className="mb-10">
-      <p className="text-sm font-medium">{label}</p>
-      {hint && <p className="mb-3 mt-0.5 text-sm text-ink-2">{hint}</p>}
-      {children}
-    </section>
-  )
-}
 
 function Credit({ themeKey }: { themeKey: ThemeKey }) {
   const t = getTheme(themeKey)
@@ -285,6 +267,7 @@ export function SettingsDialog() {
           <div role="tabpanel" key={tab} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6 sm:px-10">
             {tab === 'appearance' && <AppearancePane onClose={close} proNote={proNote} setProNote={setProNote} />}
             {tab === 'cover' && <CoverPane onClose={close} />}
+            {tab === 'ai' && <AiPane onClose={close} />}
             {tab === 'account' && <AccountPane onClose={close} />}
           </div>
         </div>

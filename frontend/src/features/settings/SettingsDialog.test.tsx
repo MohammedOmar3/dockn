@@ -3,10 +3,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { aHome } from '@/features/ai/testData'
+
 const update = vi.fn()
 vi.mock('@/api/client', async (orig) => ({
   ...(await orig<typeof import('@/api/client')>()),
   preferencesApi: { update: (...a: unknown[]) => update(...a) },
+  aiApi: { home: async () => aHome({ is_pro: false }) },
 }))
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
@@ -52,6 +55,12 @@ describe('SettingsDialog', () => {
     expect(update).not.toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: 'Close settings' })[0])
     expect(document.documentElement.dataset.theme).toBeUndefined()
+  })
+
+  it('has a tab for docknAI', async () => {
+    renderAt('/today?settings=ai')
+    expect(screen.getByRole('tab', { name: 'AI' }).getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByText('Comes with Pro.')).toBeTruthy()
   })
 
   it('stays closed without the URL parameter', () => {

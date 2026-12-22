@@ -23,6 +23,12 @@ export function dayLabel(date: string): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
 }
 
+/** "1 January" from YYYY-MM-DD, in local time. */
+export function dayAndMonth(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+}
+
 /** The browser's timezone, such as Asia/Dubai. */
 export function timezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'

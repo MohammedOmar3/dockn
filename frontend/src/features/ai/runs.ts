@@ -44,6 +44,14 @@ export function stopAllRuns() {
   useRuns.setState({ runs: {}, errors: {} })
 }
 
+/** Stops listening to one chat, for when it was deleted. */
+export function stopRun(id: string) {
+  listeners.get(id)?.abort()
+  listeners.delete(id)
+  setRun(id, null)
+  setError(id, null)
+}
+
 /** Calls `flush` with the next frame, or after 100 ms where frames are rare (a tab in the background). */
 function batched(flush: () => void) {
   let frame = 0

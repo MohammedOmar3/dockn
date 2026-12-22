@@ -108,6 +108,30 @@ describe('a chat on the page', () => {
     expect(screen.getByRole('button', { name: 'Add 1 task' })).toBeTruthy()
   })
 
+  it('at the limit a notice takes the place of the field, and drafts can still be added', async () => {
+    api.home.mockResolvedValue(aHome({ limit_reached: true, percent_used: 100 }))
+    const content = { kind: 'tasks' as const, tasks: [{ title: 'Pack', description: null, priority: 'low' as const, due_date: null }] }
+    const drafts = { 'd-1': { id: 'd-1', state: 'pending' as const, content, result: null, can_undo: false, now: [], notebook_exists: false } }
+    const [asked, answered] = aChat().messages
+    api.chat.mockResolvedValue(aChat({ drafts, messages: [asked, { ...answered, parts: [{ type: 'draft', draft_id: 'd-1' }] }] }))
+    const { unmount } = show('/ai/c1')
+    expect(await screen.findByText('You’ve used this month’s AI allowance.')).toBeTruthy()
+    expect(screen.getByText(/starts again on 1 January/)).toBeTruthy()
+    expect(screen.queryByLabelText('Your message')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Add 1 task' }) as HTMLButtonElement).disabled).toBe(false)
+    unmount()
+    show('/ai')
+    expect(await screen.findByText('You’ve used this month’s AI allowance.')).toBeTruthy()
+    expect(screen.queryByLabelText('Your message')).toBeNull()
+  })
+
+  it('opens the list of chats', async () => {
+    api.chats.mockResolvedValue([{ id: 'c9', title: 'Gift ideas', updated_at: new Date().toISOString() }])
+    show('/ai')
+    fireEvent.click(await screen.findByRole('button', { name: 'Chats' }))
+    expect((await screen.findByRole('link', { name: 'Gift ideas' })).getAttribute('href')).toBe('/ai/c9')
+  })
+
   it('without Pro a chat can be read but not continued', async () => {
     api.home.mockResolvedValue(aHome({ is_pro: false }))
     api.chat.mockResolvedValue(aChat())

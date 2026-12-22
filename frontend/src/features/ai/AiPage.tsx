@@ -1,28 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { History, Plus } from 'lucide-react'
 import { aiApi } from '@/api/client'
 import { ErrorState, Skeleton } from '@/components/ui/kit'
 import { timezone } from '@/lib/dates'
 import { apiErrorMessage } from '@/lib/errors'
 import { AiMark } from './AiMark'
 import { Chat, COLUMN } from './Chat'
+import { ChatsPanel } from './ChatsPanel'
 import { Composer } from './Composer'
 import { FreePreview } from './FreePreview'
+import { LimitNotice, ProNotice } from './notices'
 import { chatKey, sendMessage, useRuns } from './runs'
 import { StartScreen } from './StartScreen'
 
 const headerButton =
   'inline-flex min-h-9 items-center gap-2 rounded-input border border-[color-mix(in_oklab,var(--color-ink)_22%,transparent)] bg-paper px-3 text-sm font-medium hover:bg-paper-2'
-
-function ProNotice() {
-  return (
-    <p className="rounded-card border border-rule bg-paper p-4 text-sm">
-      <strong className="font-medium">Comes with Pro.</strong> <span className="text-ink-2">£2.50 a month, coming soon. Your saved chats stay readable.</span>
-    </p>
-  )
-}
 
 export default function AiPage() {
   const { chatId } = useParams()
@@ -38,6 +32,8 @@ export default function AiPage() {
     return () => void (shown.current = undefined)
   }, [chatId])
 
+  const [listOpen, setListOpen] = useState(false)
+
   const send = async (text: string) => {
     const id = chatId ?? crypto.randomUUID()
     setReturned(null)
@@ -51,10 +47,21 @@ export default function AiPage() {
     return false
   }
 
+  let notice
+  if (home.data && !home.data.is_pro) notice = <ProNotice />
+  else if (home.data?.limit_reached) notice = <LimitNotice resetsOn={home.data.resets_on} />
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-4 py-4 sm:px-6">
         <span className="mr-auto"><AiMark size="title" /></span>
+        {/* People without Pro see it only if they have chats from before. */}
+        {home.data && (home.data.is_pro || home.data.recent.length > 0) && (
+          <button type="button" className={headerButton} onClick={() => setListOpen(true)}>
+            <History className="h-4 w-4" aria-hidden="true" />
+            Chats
+          </button>
+        )}
         {chatId && (
           <Link to="/ai" className={headerButton}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -62,8 +69,9 @@ export default function AiPage() {
           </Link>
         )}
       </div>
+      <ChatsPanel open={listOpen} onClose={() => setListOpen(false)} chatId={chatId} />
       {chatId ? (
-        <Chat key={chatId} id={chatId} onSend={send} notice={home.data && !home.data.is_pro ? <ProNotice /> : undefined} />
+        <Chat key={chatId} id={chatId} onSend={send} notice={notice} />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges] [scrollbar-width:thin]">
           <div className={COLUMN}>
@@ -81,14 +89,16 @@ export default function AiPage() {
                 home={home.data}
                 onSend={(text) => void send(text)}
                 composer={
-                  <>
-                    <Composer large placeholder="Ask about your day, or say what you need done" onSend={send} initialText={returned?.text} />
-                    {returned && (
-                      <p role="alert" className="mt-2 text-sm text-error">
-                        {returned.reason}
-                      </p>
-                    )}
-                  </>
+                  notice ?? (
+                    <>
+                      <Composer large placeholder="Ask about your day, or say what you need done" onSend={send} initialText={returned?.text} />
+                      {returned && (
+                        <p role="alert" className="mt-2 text-sm text-error">
+                          {returned.reason}
+                        </p>
+                      )}
+                    </>
+                  )
                 }
               />
             )}
